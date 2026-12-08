@@ -1,10 +1,12 @@
 import { useRef, useEffect } from "react";
+import { GameLoop } from "./engine/core/GameLoop";
+import { InputHandler } from "./engine/input/InputHandler";
 
 /**
- * Main React bridge component that mounts the HTML5 Canvas
- * and runs the 60FPS requestAnimationFrame game loop.
+ * React bridge component that mounts the HTML5 Canvas and initializes
+ * the decoupled engine modules.
  *
- * @returns {JSX.Element} The responsive game canvas element.
+ * @returns {JSX.Element} The responsive game canvas.
  */
 export default function GameCanvas() {
   const canvasRef = useRef(null);
@@ -12,43 +14,63 @@ export default function GameCanvas() {
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas.getContext("2d");
-    let animationFrameId;
 
-    let playerX = 50;
-    const playerY = 50;
-    const playerSize = 32;
+    const input = new InputHandler();
 
+    // Temporary player state (will move to an Entity/Physics class next)
+    const player = {
+      x: 50,
+      y: 450,
+      width: 32,
+      height: 32,
+      speed: 250, // Pixels per SECOND (thanks to Delta Time!)
+    };
+
+    /**
+     * Updates game state based on elapsed time.
+     * @param {number} dt - Delta time in seconds.
+     */
+    const update = (dt) => {
+      if (input.isActionActive("RIGHT")) {
+        player.x += player.speed * dt;
+      }
+      if (input.isActionActive("LEFT")) {
+        player.x -= player.speed * dt;
+      }
+    };
+
+    /**
+     * Draws the current game state to the 2D canvas.
+     */
     const render = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      playerX += 1;
-
-      if (playerX > canvas.width) playerX = -playerSize;
-
+      // Draw Mario's hitbox
       ctx.fillStyle = "red";
-      ctx.fillRect(playerX, playerY, playerSize, playerSize);
-      animationFrameId = requestAnimationFrame(render);
+      ctx.fillRect(player.x, player.y, player.width, player.height);
     };
 
-    render(); // Kick off the loop
+    const loop = new GameLoop(update, render);
+    loop.start();
 
-    return () => cancelAnimationFrame(animationFrameId); //Cleanup
+    // Cleanup both the loop and keyboard listeners on unmount
+    return () => {
+      loop.stop();
+      input.destroy();
+    };
   }, []);
 
   return (
     <canvas
       ref={canvasRef}
-      // This is the LOGICAL resolution. Physics are calculated based on this.
       width={800}
       height={600}
       style={{
-        backgroundColor: "#5C94FC", // Classic Mario sky blue
+        backgroundColor: "#5C94FC",
         display: "block",
-        // RESPONSIVE CSS: Scales the canvas to fit the screen without stretching
         maxWidth: "100%",
         maxHeight: "100%",
         objectFit: "contain",
-        // Forces the browser to keep pixels sharp when scaling up (no blurring)
         imageRendering: "pixelated",
       }}
     />
