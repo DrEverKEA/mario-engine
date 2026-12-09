@@ -2,6 +2,7 @@ import { useRef, useEffect } from "react";
 import { GameLoop } from "./engine/core/GameLoop";
 import { InputHandler } from "./engine/input/InputHandler";
 import { PhysicsEngine } from "./engine/physics/PhysicsEngine";
+import { Player } from "./engine/entities/Player";
 
 /**
  * React bridge component that mounts the HTML5 Canvas and initializes
@@ -17,51 +18,21 @@ export default function GameCanvas() {
     const ctx = canvas.getContext("2d");
 
     const input = new InputHandler();
-
-    // Initialize physics with SMB1-style baseline constants
     const physics = new PhysicsEngine({
+      // Initialize physics with SMB1-style baseline constants
       gravity: 1600,
       maxFallSpeed: 800,
     });
 
-    // Temporary ground level (Y coordinate from the top of the 600px canvas)
-    const floorY = 520;
-
-    // Temporary player state (will move to an Entity/Physics class next)
-    const player = {
-      x: 50,
-      y: 100,
-      width: 32,
-      height: 32,
-      vx: 0,
-      vy: 0,
-      speed: 250, // Pixels per SECOND (thanks to Delta Time!)
-      jumpForce: -620, // Negative because UP is negative on HTML5 Canvas
-      isGrounded: false,
-    };
+    const floorY = 520; // Temporary ground level (Y coordinate from the top of the 600px canvas)
+    const player = new Player({ x: 50, y: 100 });
 
     /**
-     * Updates game state based on elapsed time.
+     * Updates game state based on player input and physics.
      * @param {number} dt - Delta time in seconds.
      */
     const update = (dt) => {
-      // 1. Horizontal movement sets horizontal velocity (vx)
-      if (input.isActionActive("RIGHT")) {
-        player.vx = player.speed;
-      }
-      else if (input.isActionActive("LEFT")) {
-        player.vx = -player.speed;
-      } else {
-        player.vx = 0;
-      }
-
-      // 2. Jumping: only allowed if Mario is standing on solid ground
-      if (input.isActionActive("JUMP") && player.isGrounded) {
-        player.vy = player.jumpForce;
-        player.isGrounded = false;
-      }
-
-      // 3. Let the PhysicsEngine calculate gravity, movement, and floor collision
+      player.handleInput(input);
       physics.applyPhysics(player, dt, floorY);
     };
 
@@ -75,9 +46,8 @@ export default function GameCanvas() {
       ctx.fillStyle = "#8B4513";
       ctx.fillRect(0, floorY, canvas.width, canvas.height - floorY);
 
-      // Draw Mario's hitbox
-      ctx.fillStyle = "red";
-      ctx.fillRect(player.x, player.y, player.width, player.height);
+      // Draw the player
+      player.render(ctx);
     };
 
     const loop = new GameLoop(update, render);
