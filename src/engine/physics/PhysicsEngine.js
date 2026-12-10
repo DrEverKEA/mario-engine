@@ -1,51 +1,61 @@
 /**
- * Handles 2D platformer physics (gravity, velocity, and boundary collisions).
+ * Handles 2D platformer physics (gravity, velocity, and AABB tile collisions).
  * Configurable per game version (SMB1, SMB2, SMB3) via the constructor.
  */
-
 export class PhysicsEngine {
     /**
-       * @param {Object} [config={}] - Physics constants for the current game mode.
-       * @param {number} [config.gravity=1500] - Downward acceleration in pixels/sec².
-       * @param {number} [config.maxFallSpeed=800] - Terminal velocity in pixels/sec to prevent tunneling through floors.
-       */
+     * @param {Object} [config={}] - Physics constants for the current game mode.
+     * @param {number} [config.gravity=1500] - Downward acceleration in pixels/sec².
+     * @param {number} [config.maxFallSpeed=800] - Terminal velocity in pixels/sec.
+     */
     constructor(config = {}) {
         this.gravity = config.gravity ?? 1500;
         this.maxFallSpeed = config.maxFallSpeed ?? 800;
     }
 
     /**
-       * Updates an entity's position and velocity for a single frame using Euler integration.
-       *
-       * @param {Object} entity - Any game object with position, velocity, and hitbox dimensions.
-       * @param {number} entity.x - Horizontal position (px).
-       * @param {number} entity.y - Vertical position (px).
-       * @param {number} entity.vx - Horizontal velocity (px/sec).
-       * @param {number} entity.vy - Vertical velocity (px/sec).
-       * @param {number} entity.width - Hitbox width (px).
-       * @param {number} entity.height - Hitbox height (px).
-       * @param {boolean} entity.isGrounded - True if the entity is currently resting on a solid surface.
-       * @param {number} dt - Delta time in seconds.
-       * @param {number} floorY - The Y-coordinate of the solid ground plane.
-       */
-    applyPhysics(entity, dt, floorY) {
-        // 1. Apply gravity to vertical velocity (Acceleration -> Velocity)
-        entity.vy += this.gravity * dt;
-
-        // 2. Cap fall speed (Terminal Velocity) so Mario doesn't fall infinitely fast
-        entity.vy = Math.min(entity.vy, this.maxFallSpeed);
-
-        // 3. Apply velocities to position (Velocity -> Position)
+     * Updates an entity's position and resolves AABB collisions against a TileMap.
+     *
+     * @param {import('../entities/Entity').Entity} entity - The entity to update.
+     * @param {number} dt - Delta time in seconds.
+     * @param {import('../level/TileMap').TileMap} tileMap - The active level's tile map.
+     */
+    applyPhysics(entity, dt, tileMap) {
+        // --- STEP 1: HORIZONTAL MOVEMENT & WALL COLLISIONS ---
         entity.x += entity.vx * dt;
-        entity.y += entity.vy * dt;
+        const horizontalHits = tileMap.getSolidTilesInBounds(entity);
 
-        // 4. Resolve solid floor collision
-        if (entity.y + entity.height >= floorY) {
-            entity.y = floorY - entity.height;
-            entity.vy = 0;
-            entity.isGrounded = true;
-        } else {
-            entity.isGrounded = false;
+        for (const tile of horizontalHits) {
+            if (entity.vx > 0) {
+                // Hit a wall/pipe on the right
+                entity.x = tile.left - entity.width;
+                entity.vx = 0;
+            } else if (entity.vx < 0) {
+                // Hit a wall/pipe on the left
+                entity.x = tile.right;
+                entity.vx = 0;
+            }
+        }
+
+        // --- STEP 2: VERTICAL MOVEMENT, GRAVITY & FLOOR/CEILING COLLISIONS ---
+        entity.vy += this.gravity * dt;
+        entity.vy = Math.min(entity.vy, this.maxFallSpeed);
+        entity.y += entity.vy * dt;
+        entity.isGrounded = false;
+
+        const verticalHits = tileMap.getSolidTilesInBounds(entity);
+
+        for (const tile of verticalHits) {
+            if (entity.vy > 0) {
+                // Landed on top of a solid tile
+                entity.y = tile.top - entity.height;
+                entity.vy = 0;
+                entity.isGrounded = true;
+            } else if (entity.vy < 0) {
+                // Bumped head on the bottom of a brick/question block
+                entity.y = tile.bottom;
+                entity.vy = 0;
+            }
         }
     }
 }

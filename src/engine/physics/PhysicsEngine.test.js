@@ -1,14 +1,31 @@
 import { describe, it, expect } from 'vitest';
 import { PhysicsEngine } from './PhysicsEngine';
+import { TileMap } from '../level/TileMap';
 
-describe('PhysicsEngine', () => {
-    it('applies gravity and updates vertical position', () => {
+/**
+ * Creates a small 4x4 TileMap (each tile 40x40px) for isolated physics tests:
+ * Row 0: ceiling brick at col 1
+ * Row 1-2: open air, with a wall at col 3
+ * Row 3: solid floor across all columns
+ */
+const createTestMap = () =>
+    new TileMap({
+        tileSize: 40,
+        grid: [
+            [0, 2, 0, 0],
+            [0, 0, 0, 4],
+            [0, 0, 0, 4],
+            [1, 1, 1, 1],
+        ],
+    });
+
+describe('PhysicsEngine (AABB Tile Collisions)', () => {
+    it('applies gravity and updates vertical position in open air', () => {
         const physics = new PhysicsEngine({ gravity: 1000, maxFallSpeed: 800 });
         const entity = { x: 0, y: 0, vx: 0, vy: 0, width: 32, height: 32, isGrounded: false };
 
-        physics.applyPhysics(entity, 0.1, 500);
+        physics.applyPhysics(entity, 0.1, createTestMap());
 
-        // vy = 0 + 1000 * 0.1 = 100; y = 0 + 100 * 0.1 = 10
         expect(entity.vy).toBe(100);
         expect(entity.y).toBe(10);
         expect(entity.isGrounded).toBe(false);
@@ -16,22 +33,45 @@ describe('PhysicsEngine', () => {
 
     it('caps fall speed at maxFallSpeed (terminal velocity)', () => {
         const physics = new PhysicsEngine({ gravity: 5000, maxFallSpeed: 800 });
-        const entity = { x: 0, y: 0, vx: 0, vy: 700, width: 32, height: 32, isGrounded: false };
+        const entity = { x: 0, y: 0, vx: 0, vy: 780, width: 32, height: 32, isGrounded: false };
 
-        physics.applyPhysics(entity, 0.1, 5000);
+        physics.applyPhysics(entity, 0.01, createTestMap());
 
         expect(entity.vy).toBe(800);
     });
 
-    it('snaps entity to floor and sets isGrounded when landing', () => {
+    it('lands cleanly on top of a solid floor tile', () => {
         const physics = new PhysicsEngine({ gravity: 1000, maxFallSpeed: 800 });
-        const entity = { x: 0, y: 480, vx: 0, vy: 200, width: 32, height: 32, isGrounded: false };
+        // Floor is at row 3 (y = 120). Entity height is 32 -> should snap to y = 88.
+        const entity = { x: 40, y: 85, vx: 0, vy: 200, width: 32, height: 32, isGrounded: false };
 
-        physics.applyPhysics(entity, 0.1, 500);
+        physics.applyPhysics(entity, 0.1, createTestMap());
 
-        // Floor is at 500, entity height is 32 -> feet rest at 500, top at 468
-        expect(entity.y).toBe(468);
+        expect(entity.y).toBe(88);
         expect(entity.vy).toBe(0);
         expect(entity.isGrounded).toBe(true);
+    });
+
+    it('stops upward velocity when bumping head on a ceiling brick', () => {
+        const physics = new PhysicsEngine({ gravity: 0, maxFallSpeed: 800 });
+        // Ceiling brick at col 1, row 0 (bottom = 40)
+        const entity = { x: 44, y: 45, vx: 0, vy: -200, width: 32, height: 32, isGrounded: false };
+
+        physics.applyPhysics(entity, 0.1, createTestMap());
+
+        expect(entity.y).toBe(40);
+        expect(entity.vy).toBe(0);
+        expect(entity.isGrounded).toBe(false);
+    });
+
+    it('stops horizontal movement when colliding with a solid wall/pipe', () => {
+        const physics = new PhysicsEngine({ gravity: 0, maxFallSpeed: 800 });
+        // Pipe wall at col 3 (left = 120). Entity width is 32 -> should snap to x = 88.
+        const entity = { x: 85, y: 80, vx: 200, vy: 0, width: 32, height: 32, isGrounded: false };
+
+        physics.applyPhysics(entity, 0.1, createTestMap());
+
+        expect(entity.x).toBe(88);
+        expect(entity.vx).toBe(0);
     });
 });

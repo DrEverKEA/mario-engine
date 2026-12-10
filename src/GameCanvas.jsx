@@ -3,6 +3,8 @@ import { GameLoop } from "./engine/core/GameLoop";
 import { InputHandler } from "./engine/input/InputHandler";
 import { PhysicsEngine } from "./engine/physics/PhysicsEngine";
 import { Player } from "./engine/entities/Player";
+import { TileMap } from "./engine/level/TileMap";
+import level1Data from "./games/smb1/levels/level1-1.json";
 
 /**
  * React bridge component that mounts the HTML5 Canvas and initializes
@@ -19,41 +21,33 @@ export default function GameCanvas() {
 
     const input = new InputHandler();
     const physics = new PhysicsEngine({
-      // Initialize physics with SMB1-style baseline constants
       gravity: 1600,
       maxFallSpeed: 800,
     });
-
-    const floorY = 520; // Temporary ground level (Y coordinate from the top of the 600px canvas)
-    const player = new Player({ x: 50, y: 100 });
+    const tileMap = new TileMap(level1Data);
+    const player = new Player({ x: 60, y: 100 });
 
     /**
-     * Updates game state based on player input and physics.
+     * Updates game state based on player input and AABB physics.
      * @param {number} dt - Delta time in seconds.
      */
     const update = (dt) => {
       player.handleInput(input);
-      physics.applyPhysics(player, dt, floorY);
+      physics.applyPhysics(player, dt, tileMap);
     };
 
     /**
-     * Draws the current game state to the 2D canvas.
+     * Draws the level tiles and entities to the 2D canvas.
      */
     const render = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      // Draw the solid floor (brown ground block)
-      ctx.fillStyle = "#8B4513";
-      ctx.fillRect(0, floorY, canvas.width, canvas.height - floorY);
-
-      // Draw the player
+      tileMap.render(ctx);
       player.render(ctx);
     };
 
     const loop = new GameLoop(update, render);
     loop.start();
 
-    // Cleanup both the loop and keyboard listeners on unmount
     return () => {
       loop.stop();
       input.destroy();
