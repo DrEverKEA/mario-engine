@@ -4,6 +4,7 @@ import { InputHandler } from "./engine/input/InputHandler";
 import { PhysicsEngine } from "./engine/physics/PhysicsEngine";
 import { Player } from "./engine/entities/Player";
 import { TileMap } from "./engine/level/TileMap";
+import { Camera } from "./engine/renderer/Camera";
 import level1Data from "./games/smb1/levels/level1-1.json";
 
 /**
@@ -26,23 +27,39 @@ export default function GameCanvas() {
     });
     const tileMap = new TileMap(level1Data);
     const player = new Player({ x: 60, y: 100 });
+    const camera = new Camera({
+      viewportWidth: canvas.width,
+      viewportHeight: canvas.height,
+      worldWidth: tileMap.cols * tileMap.tileSize,
+      worldHeight: tileMap.rows * tileMap.tileSize,
+      allowScrollBack: true,
+    });
 
     /**
-     * Updates game state based on player input and AABB physics.
+     * Updates game state based on player input, AABB physics, and camera tracking.
      * @param {number} dt - Delta time in seconds.
      */
     const update = (dt) => {
       player.handleInput(input, dt);
       physics.applyPhysics(player, dt, tileMap);
+      camera.follow(player);
     };
 
     /**
-     * Draws the level tiles and entities to the 2D canvas.
+     * Draws the level tiles and entities shifted by the current camera offset.
      */
     const render = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Shift the canvas origin by the negative camera offset
+      ctx.save();
+      ctx.translate(-Math.round(camera.x), -Math.round(camera.y));
+
       tileMap.render(ctx);
       player.render(ctx);
+
+      // Restore the origin so future HUD/UI elements stay fixed on screen
+      ctx.restore();
     };
 
     const loop = new GameLoop(update, render);
