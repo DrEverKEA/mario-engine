@@ -10,40 +10,65 @@ const createMockInput = (activeActions = []) => ({
 });
 
 describe('Player', () => {
-    it('moves right when RIGHT action is active', () => {
-        const player = new Player({ speed: 250 });
-        player.handleInput(createMockInput(['RIGHT']));
+    it('accelerates right and clamps at maxSpeed', () => {
+        const player = new Player({ acceleration: 1000, maxSpeed: 250 });
+
+        player.handleInput(createMockInput(['RIGHT']), 0.1);
+        expect(player.vx).toBe(100);
+
+        // Accelerate past maxSpeed -> should clamp cleanly at 250
+        player.handleInput(createMockInput(['RIGHT']), 0.5);
         expect(player.vx).toBe(250);
     });
 
-    it('moves left when LEFT action is active', () => {
-        const player = new Player({ speed: 250 });
-        player.handleInput(createMockInput(['LEFT']));
+    it('accelerates left and clamps at -maxSpeed', () => {
+        const player = new Player({ acceleration: 1000, maxSpeed: 250 });
+
+        player.handleInput(createMockInput(['LEFT']), 0.1);
+        expect(player.vx).toBe(-100);
+
+        player.handleInput(createMockInput(['LEFT']), 0.5);
         expect(player.vx).toBe(-250);
     });
 
-    it('stops horizontal movement when no directional key is active', () => {
-        const player = new Player({ speed: 250 });
-        player.vx = 250;
-        player.handleInput(createMockInput([]));
+    it('decelerates smoothly with friction and stops cleanly at 0', () => {
+        const player = new Player({ friction: 1000 });
+        player.vx = 150;
+
+        player.handleInput(createMockInput([]), 0.1);
+        expect(player.vx).toBe(50);
+
+        // Remaining friction should stop at 0, not reverse into negative
+        player.handleInput(createMockInput([]), 0.1);
         expect(player.vx).toBe(0);
     });
 
-    it('jumps only when grounded', () => {
-        const player = new Player({ jumpForce: -620 });
+    it('jumps on initial press when grounded and prevents pogo-sticking when held', () => {
+        const player = new Player({ jumpForce: -640 });
         player.isGrounded = true;
 
-        player.handleInput(createMockInput(['JUMP']));
-        expect(player.vy).toBe(-620);
+        // Frame 1: press JUMP -> jumps
+        player.handleInput(createMockInput(['JUMP']), 0.016);
+        expect(player.vy).toBe(-640);
         expect(player.isGrounded).toBe(false);
+
+        // Frame 2: player lands while still holding JUMP -> should NOT auto-jump again
+        player.isGrounded = true;
+        player.vy = 0;
+        player.handleInput(createMockInput(['JUMP']), 0.016);
+        expect(player.vy).toBe(0);
     });
 
-    it('cannot double-jump while already in mid-air', () => {
-        const player = new Player({ jumpForce: -620 });
-        player.isGrounded = false;
-        player.vy = 100; // Currently falling
+    it('cuts upward velocity when JUMP is released mid-air (variable jump height)', () => {
+        const player = new Player({ jumpForce: -640, jumpCutMultiplier: 0.5 });
+        player.isGrounded = true;
 
-        player.handleInput(createMockInput(['JUMP']));
-        expect(player.vy).toBe(100); // Unchanged
+        // Frame 1: press JUMP
+        player.handleInput(createMockInput(['JUMP']), 0.016);
+        expect(player.vy).toBe(-640);
+
+        // Frame 2: release JUMP while still rising -> upward velocity is halved
+        player.handleInput(createMockInput([]), 0.016);
+        expect(player.vy).toBe(-320);
     });
 });

@@ -32,7 +32,7 @@ export default function GameCanvas() {
      * @param {number} dt - Delta time in seconds.
      */
     const update = (dt) => {
-      player.handleInput(input);
+      player.handleInput(input, dt);
       physics.applyPhysics(player, dt, tileMap);
     };
 
