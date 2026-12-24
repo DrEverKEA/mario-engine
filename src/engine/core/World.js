@@ -1,23 +1,12 @@
 import { PhysicsEngine } from '../physics/PhysicsEngine';
 import { Player } from '../entities/Player';
 import { Goomba } from '../entities/Goomba';
-import { TileMap } from '../level/TileMap';
+import { Mushroom } from '../entities/Mushroom';
+import { TileMap, TILE_IDS } from '../level/TileMap';
 import { Camera } from '../renderer/Camera';
 import { GameState } from './GameState';
 
-/**
- * Orchestrates a playable level: physics, entities, tile interactions,
- * camera tracking, game state, and HUD rendering.
- */
 export class World {
-    /**
-     * @param {Object} config
-     * @param {Object} config.levelData - Parsed JSON level data.
-     * @param {number} config.viewportWidth - Canvas logical width (px).
-     * @param {number} config.viewportHeight - Canvas logical height (px).
-     * @param {{ x: number, y: number }} [config.spawnPoint={ x: 60, y: 100 }] - Player spawn coordinates.
-     * @param {Array<{ x: number, y: number }>} [config.enemySpawns] - Initial Goomba spawn positions.
-     */
     constructor(config) {
         this.spawnPoint = config.spawnPoint ?? { x: 60, y: 100 };
         this.physics = new PhysicsEngine({
@@ -36,24 +25,23 @@ export class World {
             (pos) => new Goomba({ x: pos.x, y: pos.y })
         );
 
+        /** @type {Mushroom[]} Active power-up items in the world */
+        this.items = [];
+
+        this.worldHeight = this.tileMap.rows * this.tileMap.tileSize;
         this.camera = new Camera({
             viewportWidth: config.viewportWidth,
             viewportHeight: config.viewportHeight,
             worldWidth: this.tileMap.cols * this.tileMap.tileSize,
-            worldHeight: this.tileMap.rows * this.tileMap.tileSize,
+            worldHeight: this.worldHeight,
             allowScrollBack: true,
         });
     }
 
-    /**
-     * Advances the entire world simulation by one frame.
-     *
-     * @param {import('../input/InputHandler').InputHandler} input
-     * @param {number} dt - Delta time in seconds.
-     */
     update(input, dt) {
-        if (this.gameState.isGameOver) return;
+        if (this.gameState.isGameOver || this.gameState.isLevelComplete) return;
 
+        this.player.updateTimers(dt);
         this.player.handleInput(input, dt);
         this.physics.applyPhysics(this.player, dt, this.tileMap, ({ tile, side }) => {
             if (side === 'bottom') {
@@ -61,6 +49,39 @@ export class World {
             }
         });
 
+        // Pit hazard check
+        if (this.player.y > this.worldHeight) {
+            this.gameState.loseLife();
+            this.player.respawn(this.spawnPoint.x, this.spawnPoint.y);
+            this.camera.follow(this.player);
+            return;
+        }
+
+        // Flagpole win condition check
+        if (this.tileMap.isTouchingTile(this.player, TILE_IDS.FLAGPOLE)) {
+            this.gameState.completeLevel();
+            return;
+        }
+
+        // Update power-up items (Mushrooms)
+        for (const item of this.items) {
+            if (!item.isAlive) continue;
+
+            item.update();
+            this.physics.applyPhysics(item, dt, this.tileMap, ({ side }) => {
+                if (side === 'left' || side === 'right') {
+                    item.reverseDirection();
+                }
+            });
+
+            if (this.physics.checkAABBOverlap(this.player, item)) {
+                item.collect();
+                this.player.grow();
+                this.gameState.addScore(1000);
+            }
+        }
+
+        // Update enemies & player-vs-enemy collisions
         for (const enemy of this.enemies) {
             if (!enemy.isAlive) continue;
 
@@ -79,16 +100,18 @@ export class World {
         this.camera.follow(this.player);
     }
 
-    /**
-     * Resolves Question Block / Brick bumps and defeats enemies standing on the bumped tile.
-     *
-     * @param {{ col: number, row: number, left: number, right: number, top: number }} tile
-     * @private
-     */
     _handleTileBump(tile) {
-        const result = this.tileMap.bumpTile(tile.col, tile.row);
+        const result = this.tileMap.bumpTile(tile.col, tile.row, this.player.isBig);
+
         if (result === 'COIN') {
             this.gameState.addCoin();
+        } else if (result === 'MUSHROOM') {
+            this.items.push(
+                new Mushroom({
+                    x: tile.left + 4,
+                    y: tile.top - 32,
+                })
+            );
         } else if (result === 'BRICK_SHATTERED') {
             this.gameState.addScore(50);
         }
@@ -104,13 +127,6 @@ export class World {
         }
     }
 
-    /**
-     * Resolves stomp vs. side-hit damage when the player overlaps an enemy.
-     *
-     * @param {Goomba} enemy
-     * @param {number} dt
-     * @private
-     */
     _handlePlayerEnemyCollision(enemy, dt) {
         const prevBottom = this.player.y + this.player.height - this.player.vy * dt;
         const isStomp = this.player.vy > 0 && prevBottom <= enemy.y + enemy.height * 0.5;
@@ -119,51 +135,36 @@ export class World {
             enemy.defeat();
             this.player.vy = -420;
             this.gameState.addScore(100);
-        } else {
-            this.gameState.loseLife();
-            this.player.x = this.spawnPoint.x;
-            this.player.y = this.spawnPoint.y;
-            this.player.vx = 0;
-            this.player.vy = 0;
+        } else if (!this.player.isInvulnerable) {
+            if (this.player.isBig) {
+                this.player.shrink(2.0);
+            } else {
+                this.gameState.loseLife();
+                this.player.respawn(this.spawnPoint.x, this.spawnPoint.y);
+            }
         }
     }
 
-    /**
-     * Renders the world in Camera Space, then draws the HUD in Screen Space.
-     *
-     * @param {CanvasRenderingContext2D} ctx
-     * @param {number} canvasWidth
-     * @param {number} canvasHeight
-     */
     render(ctx, canvasWidth, canvasHeight) {
         ctx.clearRect(0, 0, canvasWidth, canvasHeight);
 
-        // 1. World Space (shifted by camera)
         ctx.save();
         ctx.translate(-Math.round(this.camera.x), -Math.round(this.camera.y));
 
         this.tileMap.render(ctx);
+        for (const item of this.items) {
+            if (item.isAlive) item.render(ctx);
+        }
         for (const enemy of this.enemies) {
-            if (enemy.isAlive) {
-                enemy.render(ctx);
-            }
+            if (enemy.isAlive) enemy.render(ctx);
         }
         this.player.render(ctx);
 
         ctx.restore();
 
-        // 2. Screen Space (fixed HUD overlay)
         this._renderHUD(ctx, canvasWidth, canvasHeight);
     }
 
-    /**
-     * Draws Score, Coins, Lives, and Game Over banner fixed to the screen.
-     *
-     * @param {CanvasRenderingContext2D} ctx
-     * @param {number} canvasWidth
-     * @param {number} canvasHeight
-     * @private
-     */
     _renderHUD(ctx, canvasWidth, canvasHeight) {
         ctx.fillStyle = '#FFFFFF';
         ctx.font = 'bold 20px monospace';
@@ -173,14 +174,15 @@ export class World {
         ctx.fillText(`COINS: ${String(this.gameState.coins).padStart(2, '0')}`, 260, 32);
         ctx.fillText(`LIVES: ${this.gameState.lives}`, 440, 32);
 
-        if (this.gameState.isGameOver) {
+        if (this.gameState.isGameOver || this.gameState.isLevelComplete) {
             ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
             ctx.fillRect(0, 0, canvasWidth, canvasHeight);
 
             ctx.fillStyle = '#FFFFFF';
             ctx.font = 'bold 48px monospace';
             ctx.textAlign = 'center';
-            ctx.fillText('GAME OVER', canvasWidth / 2, canvasHeight / 2);
+            const message = this.gameState.isLevelComplete ? 'LEVEL COMPLETE!' : 'GAME OVER';
+            ctx.fillText(message, canvasWidth / 2, canvasHeight / 2);
         }
     }
 }

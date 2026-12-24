@@ -26,6 +26,18 @@ export class GameState {
 
         /** @type {boolean} */
         this.isGameOver = false;
+
+        /** @type {boolean} */
+        this.isLevelComplete = false;
+    }
+
+    /**
+     * Marks the current level as cleared and awards a completion bonus.
+     */
+    completeLevel() {
+        if (this.isLevelComplete || this.isGameOver) return;
+        this.isLevelComplete = true;
+        this.addScore(1000);
     }
 
     /**

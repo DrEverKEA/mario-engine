@@ -55,4 +55,65 @@ describe('World', () => {
         expect(world.player.x).toBe(20);
         expect(world.player.y).toBe(40);
     });
+
+    it('shrinks Big Mario with i-frames instead of losing a life on side hit', () => {
+        const world = new World({
+            levelData: simpleLevel,
+            viewportWidth: 800,
+            viewportHeight: 600,
+            spawnPoint: { x: 20, y: 40 },
+            enemySpawns: [{ x: 100, y: 88 }],
+        });
+
+        world.player.x = 80;
+        world.player.y = 88;
+        world.player.grow(); // Now BIG (height 64, y = 56)
+
+        world.update(mockInput, 0.016);
+
+        expect(world.player.isBig).toBe(false);
+        expect(world.player.isInvulnerable).toBe(true);
+        expect(world.gameState.lives).toBe(3);
+    });
+
+    it('deducts a life and respawns when falling into a pit', () => {
+        const world = new World({
+            levelData: simpleLevel,
+            viewportWidth: 800,
+            viewportHeight: 600,
+            spawnPoint: { x: 20, y: 40 },
+            enemySpawns: [],
+        });
+
+        world.player.y = 200; // Below worldHeight (160)
+        world.update(mockInput, 0.016);
+
+        expect(world.gameState.lives).toBe(2);
+        expect(world.player.x).toBe(20);
+        expect(world.player.y).toBe(40);
+    });
+
+    it('completes the level and awards +1000 score when touching the Flagpole', () => {
+        const flagpoleLevel = {
+            tileSize: 40,
+            grid: [
+                [0, 0, 7],
+                [0, 0, 7],
+                [1, 1, 1],
+            ],
+        };
+        const world = new World({
+            levelData: flagpoleLevel,
+            viewportWidth: 800,
+            viewportHeight: 600,
+            spawnPoint: { x: 80, y: 40 },
+            enemySpawns: [],
+        });
+
+        world.update(mockInput, 0.016);
+
+        expect(world.gameState.isLevelComplete).toBe(true);
+        expect(world.gameState.score).toBe(1000);
+    });
+
 });

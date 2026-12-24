@@ -2,24 +2,11 @@ import { Entity } from './Entity';
 
 /**
  * Represents a playable character (Mario, Luigi, etc.).
- * Handles momentum-based horizontal movement and variable-height jumping.
+ * Handles momentum-based movement, variable-height jumping, power states, and i-frames.
  *
  * @extends Entity
  */
 export class Player extends Entity {
-    /**
-     * @param {Object} [config={}] - Player configuration.
-     * @param {number} [config.x=50] - Starting X position (px).
-     * @param {number} [config.y=100] - Starting Y position (px).
-     * @param {number} [config.width=32] - Hitbox width (px).
-     * @param {number} [config.height=32] - Hitbox height (px).
-     * @param {string} [config.color='red'] - Debug hitbox color.
-     * @param {number} [config.maxSpeed=280] - Top horizontal run speed (px/sec).
-     * @param {number} [config.acceleration=1400] - Horizontal acceleration (px/sec²).
-     * @param {number} [config.friction=1200] - Deceleration when no directional key is held (px/sec²).
-     * @param {number} [config.jumpForce=-640] - Initial upward velocity on jump (px/sec).
-     * @param {number} [config.jumpCutMultiplier=0.5] - Velocity multiplier applied when releasing JUMP mid-air.
-     */
     constructor(config = {}) {
         super({
             x: config.x ?? 50,
@@ -35,24 +22,88 @@ export class Player extends Entity {
         this.jumpForce = config.jumpForce ?? -640;
         this.jumpCutMultiplier = config.jumpCutMultiplier ?? 0.5;
 
-        /** @type {boolean} Tracks JUMP state from the previous frame for edge detection */
+        /** @type {boolean} Tracks JUMP state from previous frame for edge detection */
         this.wasJumpPressed = false;
+
+        /** @type {'SMALL' | 'BIG'} Current power-up state */
+        this.powerState = 'SMALL';
+
+        /** @type {number} Remaining invulnerability time in seconds */
+        this.invulnerabilityTimer = 0;
+    }
+
+    /** @returns {boolean} */
+    get isBig() {
+        return this.powerState === 'BIG';
+    }
+
+    /** @returns {boolean} */
+    get isInvulnerable() {
+        return this.invulnerabilityTimer > 0;
+    }
+
+    /**
+     * Grows the player from SMALL (32x32) to BIG (32x64), shifting Y up so feet stay grounded.
+     */
+    grow() {
+        if (this.isBig) return;
+        this.powerState = 'BIG';
+        this.y -= 32;
+        this.height = 64;
+    }
+
+    /**
+     * Shrinks the player from BIG (32x64) to SMALL (32x32) and grants brief i-frames.
+     *
+     * @param {number} [iFrameDuration=2.0] - Invulnerability duration in seconds.
+     */
+    shrink(iFrameDuration = 2.0) {
+        if (!this.isBig) return;
+        this.powerState = 'SMALL';
+        this.y += 32;
+        this.height = 32;
+        this.invulnerabilityTimer = iFrameDuration;
+    }
+
+    /**
+     * Resets player to SMALL state at a given spawn point.
+     *
+     * @param {number} x
+     * @param {number} y
+     */
+    respawn(x, y) {
+        this.powerState = 'SMALL';
+        this.height = 32;
+        this.x = x;
+        this.y = y;
+        this.vx = 0;
+        this.vy = 0;
+        this.invulnerabilityTimer = 0;
+    }
+
+    /**
+     * Ticks down active timers (such as invulnerability frames).
+     *
+     * @param {number} dt - Delta time in seconds.
+     */
+    updateTimers(dt) {
+        if (this.invulnerabilityTimer > 0) {
+            this.invulnerabilityTimer = Math.max(0, this.invulnerabilityTimer - dt);
+        }
     }
 
     /**
      * Reads input and updates the player's horizontal momentum and jump velocity.
      *
-     * @param {import('../input/InputHandler').InputHandler} input - The active input handler.
+     * @param {import('../input/InputHandler').InputHandler} input
      * @param {number} dt - Delta time in seconds.
      */
     handleInput(input, dt) {
-        // 1. Horizontal acceleration & friction
         if (input.isActionActive('RIGHT')) {
             this.vx = Math.min(this.vx + this.acceleration * dt, this.maxSpeed);
         } else if (input.isActionActive('LEFT')) {
             this.vx = Math.max(this.vx - this.acceleration * dt, -this.maxSpeed);
         } else {
-            // Apply friction toward 0 without overshooting past 0
             if (this.vx > 0) {
                 this.vx = Math.max(0, this.vx - this.friction * dt);
             } else if (this.vx < 0) {
@@ -60,20 +111,29 @@ export class Player extends Entity {
             }
         }
 
-        // 2. Variable-height jump with rising/falling edge detection
         const isJumpPressed = input.isActionActive('JUMP');
 
-        // Rising edge: JUMP was just pressed this frame while standing on ground
         if (isJumpPressed && !this.wasJumpPressed && this.isGrounded) {
             this.vy = this.jumpForce;
             this.isGrounded = false;
         }
 
-        // Falling edge: JUMP was released while still moving upward -> cut jump short
         if (!isJumpPressed && this.wasJumpPressed && this.vy < 0) {
             this.vy *= this.jumpCutMultiplier;
         }
 
         this.wasJumpPressed = isJumpPressed;
+    }
+
+    /**
+     * Renders the player hitbox, blinking rapidly while invulnerable.
+     *
+     * @param {CanvasRenderingContext2D} ctx
+     */
+    render(ctx) {
+        if (this.isInvulnerable && Math.floor(this.invulnerabilityTimer * 15) % 2 === 0) {
+            return;
+        }
+        super.render(ctx);
     }
 }

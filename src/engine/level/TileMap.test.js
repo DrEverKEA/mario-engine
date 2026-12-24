@@ -32,14 +32,18 @@ describe('TileMap (Interactive Tiles)', () => {
     expect(tileMap.getTile(0, 0)).toBe(TILE_IDS.USED_BLOCK);
   });
 
-  it('shatters a Brick into empty space and yields BRICK_SHATTERED on bump', () => {
+  it('only shatters a Brick when isBig is true', () => {
     const tileMap = new TileMap({
       tileSize: 40,
       grid: [[TILE_IDS.BRICK]],
     });
 
-    const result = tileMap.bumpTile(0, 0);
-    expect(result).toBe('BRICK_SHATTERED');
+    // Small Mario cannot shatter bricks
+    expect(tileMap.bumpTile(0, 0, false)).toBe('BRICK_BUMPED');
+    expect(tileMap.getTile(0, 0)).toBe(TILE_IDS.BRICK);
+
+    // Big Mario shatters bricks
+    expect(tileMap.bumpTile(0, 0, true)).toBe('BRICK_SHATTERED');
     expect(tileMap.getTile(0, 0)).toBe(TILE_IDS.EMPTY);
     expect(tileMap.isSolid(0, 0)).toBe(false);
   });
