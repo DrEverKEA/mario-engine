@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { PhysicsEngine } from './PhysicsEngine';
 import { TileMap } from '../level/TileMap';
 
@@ -73,5 +73,22 @@ describe('PhysicsEngine (AABB Tile Collisions)', () => {
 
         expect(entity.x).toBe(88);
         expect(entity.vx).toBe(0);
+    });
+
+    it('invokes onTileCollision with side "bottom" when bumping a ceiling tile', () => {
+        const physics = new PhysicsEngine({ gravity: 0, maxFallSpeed: 800 });
+        const entity = { x: 44, y: 45, vx: 0, vy: -200, width: 32, height: 32, isGrounded: false };
+        const onTileCollision = vi.fn();
+
+        physics.applyPhysics(entity, 0.1, createTestMap(), onTileCollision);
+
+        expect(onTileCollision).toHaveBeenCalledTimes(1);
+        expect(onTileCollision).toHaveBeenCalledWith(
+            expect.objectContaining({
+                entity,
+                side: 'bottom',
+                tile: expect.objectContaining({ col: 1, row: 0, tileId: 2 }),
+            })
+        );
     });
 });

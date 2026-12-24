@@ -19,19 +19,18 @@ export class PhysicsEngine {
      * @param {import('../entities/Entity').Entity} entity - The entity to update.
      * @param {number} dt - Delta time in seconds.
      * @param {import('../level/TileMap').TileMap} tileMap - The active level's tile map.
+     * @param {function({ entity: Object, tile: Object, side: 'bottom' }): void} [onTileCollision=null] - Optional callback fired on tile impacts.
      */
-    applyPhysics(entity, dt, tileMap) {
+    applyPhysics(entity, dt, tileMap, onTileCollision = null) {
         // --- STEP 1: HORIZONTAL MOVEMENT & WALL COLLISIONS ---
         entity.x += entity.vx * dt;
         const horizontalHits = tileMap.getSolidTilesInBounds(entity);
 
         for (const tile of horizontalHits) {
             if (entity.vx > 0) {
-                // Hit a wall/pipe on the right
                 entity.x = tile.left - entity.width;
                 entity.vx = 0;
             } else if (entity.vx < 0) {
-                // Hit a wall/pipe on the left
                 entity.x = tile.right;
                 entity.vx = 0;
             }
@@ -47,14 +46,15 @@ export class PhysicsEngine {
 
         for (const tile of verticalHits) {
             if (entity.vy > 0) {
-                // Landed on top of a solid tile
                 entity.y = tile.top - entity.height;
                 entity.vy = 0;
                 entity.isGrounded = true;
             } else if (entity.vy < 0) {
-                // Bumped head on the bottom of a brick/question block
                 entity.y = tile.bottom;
                 entity.vy = 0;
+                if (onTileCollision) {
+                    onTileCollision({ entity, tile, side: 'bottom' });
+                }
             }
         }
     }

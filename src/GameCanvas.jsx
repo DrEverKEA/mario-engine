@@ -41,7 +41,11 @@ export default function GameCanvas() {
      */
     const update = (dt) => {
       player.handleInput(input, dt);
-      physics.applyPhysics(player, dt, tileMap);
+      physics.applyPhysics(player, dt, tileMap, ({ tile, side }) => {
+        if (side === "bottom") {
+          tileMap.bumpTile(tile.col, tile.row);
+        }
+      });
       camera.follow(player);
     };
 
