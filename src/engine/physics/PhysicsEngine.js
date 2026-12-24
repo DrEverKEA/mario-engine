@@ -19,7 +19,7 @@ export class PhysicsEngine {
      * @param {import('../entities/Entity').Entity} entity - The entity to update.
      * @param {number} dt - Delta time in seconds.
      * @param {import('../level/TileMap').TileMap} tileMap - The active level's tile map.
-     * @param {function({ entity: Object, tile: Object, side: 'bottom' }): void} [onTileCollision=null] - Optional callback fired on tile impacts.
+     * @param {function({ entity: Object, tile: Object, side: 'left' | 'right' | 'bottom' }): void} [onTileCollision=null] - Optional callback fired on tile impacts.
      */
     applyPhysics(entity, dt, tileMap, onTileCollision = null) {
         // --- STEP 1: HORIZONTAL MOVEMENT & WALL COLLISIONS ---
@@ -30,9 +30,15 @@ export class PhysicsEngine {
             if (entity.vx > 0) {
                 entity.x = tile.left - entity.width;
                 entity.vx = 0;
+                if (onTileCollision) {
+                    onTileCollision({ entity, tile, side: 'right' });
+                }
             } else if (entity.vx < 0) {
                 entity.x = tile.right;
                 entity.vx = 0;
+                if (onTileCollision) {
+                    onTileCollision({ entity, tile, side: 'left' });
+                }
             }
         }
 
@@ -57,5 +63,21 @@ export class PhysicsEngine {
                 }
             }
         }
+    }
+
+    /**
+     * Checks whether two Axis-Aligned Bounding Boxes (entities) overlap.
+     *
+     * @param {{ x: number, y: number, width: number, height: number }} a
+     * @param {{ x: number, y: number, width: number, height: number }} b
+     * @returns {boolean} True if the two hitboxes intersect.
+     */
+    checkAABBOverlap(a, b) {
+        return (
+            a.x < b.x + b.width &&
+            a.x + a.width > b.x &&
+            a.y < b.y + b.height &&
+            a.y + a.height > b.y
+        );
     }
 }

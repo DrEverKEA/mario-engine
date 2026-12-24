@@ -26,6 +26,9 @@ export class Entity {
 
         /** @type {boolean} True when resting on a solid surface */
         this.isGrounded = false;
+
+        /** @type {boolean} False when the entity has been defeated or collected */
+        this.isAlive = true;
     }
 
     /**

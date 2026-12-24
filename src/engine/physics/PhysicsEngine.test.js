@@ -91,4 +91,14 @@ describe('PhysicsEngine (AABB Tile Collisions)', () => {
             })
         );
     });
+
+    it('detects AABB overlap between two entities accurately', () => {
+        const physics = new PhysicsEngine();
+        const player = { x: 100, y: 100, width: 32, height: 32 };
+        const overlappingEnemy = { x: 120, y: 110, width: 32, height: 32 };
+        const separateEnemy = { x: 200, y: 100, width: 32, height: 32 };
+
+        expect(physics.checkAABBOverlap(player, overlappingEnemy)).toBe(true);
+        expect(physics.checkAABBOverlap(player, separateEnemy)).toBe(false);
+    });
 });
