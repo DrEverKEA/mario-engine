@@ -1,0 +1,29 @@
+import { describe, it, expect } from 'vitest';
+import { GameState } from './GameState';
+
+describe('GameState', () => {
+    it('adds coins and awards +200 score per coin', () => {
+        const state = new GameState({ lives: 3 });
+        state.addCoin();
+
+        expect(state.coins).toBe(1);
+        expect(state.score).toBe(200);
+    });
+
+    it('grants an extra life (1-UP) and resets coins at 100 coins', () => {
+        const state = new GameState({ lives: 3 });
+        state.coins = 99;
+        state.addCoin();
+
+        expect(state.coins).toBe(0);
+        expect(state.lives).toBe(4);
+    });
+
+    it('triggers Game Over when lives reach 0', () => {
+        const state = new GameState({ lives: 1 });
+        state.loseLife();
+
+        expect(state.lives).toBe(0);
+        expect(state.isGameOver).toBe(true);
+    });
+});
