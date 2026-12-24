@@ -19,7 +19,7 @@ export class Player extends Entity {
         this.maxSpeed = config.maxSpeed ?? 280;
         this.acceleration = config.acceleration ?? 1400;
         this.friction = config.friction ?? 1200;
-        this.jumpForce = config.jumpForce ?? -640;
+        this.jumpForce = config.jumpForce ?? -780;
         this.jumpCutMultiplier = config.jumpCutMultiplier ?? 0.5;
 
         /** @type {boolean} Tracks JUMP state from previous frame for edge detection */
