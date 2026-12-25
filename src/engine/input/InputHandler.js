@@ -16,6 +16,7 @@ export class InputHandler {
             JUMP: ['Space', 'ArrowUp', 'KeyW'],
             PAUSE: ['KeyP', 'Escape'],
             RESTART: ['KeyR', 'Enter'],
+            MUTE: ['KeyM'],
         };
 
         // Bind listeners to the browser window

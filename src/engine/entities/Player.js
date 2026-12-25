@@ -112,10 +112,12 @@ export class Player extends Entity {
         }
 
         const isJumpPressed = input.isActionActive('JUMP');
+        let didJump = false;
 
         if (isJumpPressed && !this.wasJumpPressed && this.isGrounded) {
             this.vy = this.jumpForce;
             this.isGrounded = false;
+            didJump = true;
         }
 
         if (!isJumpPressed && this.wasJumpPressed && this.vy < 0) {
@@ -123,6 +125,7 @@ export class Player extends Entity {
         }
 
         this.wasJumpPressed = isJumpPressed;
+        return didJump;
     }
 
     /**

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { World } from './World';
 
 const mockInput = { isActionActive: () => false };
@@ -144,5 +144,25 @@ describe('World', () => {
         expect(world.gameState.score).toBe(0);
         expect(world.player.x).toBe(20);
         expect(world.player.y).toBe(40);
+    });
+
+    it('triggers sound effects on stomp and level completion', () => {
+        const mockSound = { play: vi.fn(), toggleMute: vi.fn() };
+        const world = new World({
+            levelData: simpleLevel,
+            viewportWidth: 800,
+            viewportHeight: 600,
+            spawnPoint: { x: 80, y: 50 },
+            enemySpawns: [{ x: 80, y: 88 }],
+            sound: mockSound,
+        });
+
+        world.player.x = 80;
+        world.player.y = 54;
+        world.player.vy = 200;
+
+        world.update(mockInput, 0.05);
+
+        expect(mockSound.play).toHaveBeenCalledWith('stomp');
     });
 });

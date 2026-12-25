@@ -5,6 +5,7 @@ import { Mushroom } from '../entities/Mushroom';
 import { TileMap, TILE_IDS } from '../level/TileMap';
 import { Camera } from '../renderer/Camera';
 import { GameState } from './GameState';
+import { SoundManager } from '../audio/SoundManager';
 
 export class World {
     constructor(config) {
@@ -16,6 +17,8 @@ export class World {
             { x: 420, y: 480 },
             { x: 820, y: 480 },
         ];
+        this.sound = config.sound ?? new SoundManager();
+        this.wasMutePressed = false;
 
         this.physics = new PhysicsEngine({
             gravity: 1600,
@@ -53,10 +56,17 @@ export class World {
     }
 
     update(input, dt) {
-        // 1. System controls (edge-detected so holding P/R doesn't flicker)
+        // 1. System controls (edge-detected so holding keys doesn't flicker)
+        const isMutePressed = input.isActionActive('MUTE');
+        if (isMutePressed && !this.wasMutePressed) {
+            this.sound.toggleMute();
+        }
+        this.wasMutePressed = isMutePressed;
+
         const isPausePressed = input.isActionActive('PAUSE');
         if (isPausePressed && !this.wasPausePressed) {
             this.gameState.togglePause();
+            this.sound.play('pause');
         }
         this.wasPausePressed = isPausePressed;
 
@@ -76,7 +86,9 @@ export class World {
         }
 
         this.player.updateTimers(dt);
-        this.player.handleInput(input, dt);
+        if (this.player.handleInput(input, dt)) {
+            this.sound.play('jump');
+        }
         this.physics.applyPhysics(this.player, dt, this.tileMap, ({ tile, side }) => {
             if (side === 'bottom') {
                 this._handleTileBump(tile);
@@ -85,6 +97,7 @@ export class World {
 
         if (this.player.y > this.worldHeight) {
             this.gameState.loseLife();
+            this.sound.play(this.gameState.isGameOver ? 'gameOver' : 'damage');
             this.player.respawn(this.spawnPoint.x, this.spawnPoint.y);
             this.camera.follow(this.player);
             return;
@@ -92,6 +105,7 @@ export class World {
 
         if (this.tileMap.isTouchingTile(this.player, TILE_IDS.FLAGPOLE)) {
             this.gameState.completeLevel();
+            this.sound.play('levelComplete');
             return;
         }
 
@@ -109,6 +123,7 @@ export class World {
                 item.collect();
                 this.player.grow();
                 this.gameState.addScore(1000);
+                this.sound.play('powerUp');
             }
         }
 
@@ -135,6 +150,7 @@ export class World {
 
         if (result === 'COIN') {
             this.gameState.addCoin();
+            this.sound.play('coin');
         } else if (result === 'MUSHROOM') {
             this.items.push(
                 new Mushroom({
@@ -142,8 +158,10 @@ export class World {
                     y: tile.top - 32,
                 })
             );
+            this.sound.play('powerUp');
         } else if (result === 'BRICK_SHATTERED') {
             this.gameState.addScore(50);
+            this.sound.play('brickBreak');
         }
 
         for (const enemy of this.enemies) {
@@ -153,6 +171,7 @@ export class World {
             if (onTileX && onTileY) {
                 enemy.defeat();
                 this.gameState.addScore(100);
+                this.sound.play('stomp');
             }
         }
     }
@@ -165,11 +184,14 @@ export class World {
             enemy.defeat();
             this.player.vy = -420;
             this.gameState.addScore(100);
+            this.sound.play('stomp');
         } else if (!this.player.isInvulnerable) {
             if (this.player.isBig) {
                 this.player.shrink(2.0);
+                this.sound.play('damage');
             } else {
                 this.gameState.loseLife();
+                this.sound.play(this.gameState.isGameOver ? 'gameOver' : 'damage');
                 this.player.respawn(this.spawnPoint.x, this.spawnPoint.y);
             }
         }
