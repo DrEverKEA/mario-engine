@@ -3,6 +3,7 @@ import { GameLoop } from "./engine/core/GameLoop";
 import { InputHandler } from "./engine/input/InputHandler";
 import { World } from "./engine/core/World";
 import level1Data from "./games/smb1/levels/level1-1.json";
+import level2Data from "./games/smb1/levels/level1-2.json";
 
 /**
  * React bridge component that mounts the HTML5 Canvas and initializes
@@ -19,7 +20,7 @@ export default function GameCanvas() {
 
     const input = new InputHandler();
     const world = new World({
-      levelData: level1Data,
+      levels: [level1Data, level2Data],
       viewportWidth: canvas.width,
       viewportHeight: canvas.height,
     });

@@ -40,4 +40,13 @@ describe('GameState', () => {
         state.togglePause();
         expect(state.isPaused).toBe(false);
     });
+
+    it('counts down timeRemaining and returns true when time runs out', () => {
+        const state = new GameState({ timeLimit: 10 });
+        expect(state.tickTimer(4)).toBe(false);
+        expect(state.timeRemaining).toBe(6);
+
+        expect(state.tickTimer(6)).toBe(true);
+        expect(state.timeRemaining).toBe(0);
+    });
 });

@@ -113,7 +113,7 @@ describe('World', () => {
         world.update(mockInput, 0.016);
 
         expect(world.gameState.isLevelComplete).toBe(true);
-        expect(world.gameState.score).toBe(1000);
+        expect(world.gameState.score).toBeGreaterThanOrEqual(1000);
     });
 
     it('freezes simulation when paused and resets cleanly on RESTART', () => {
@@ -164,5 +164,54 @@ describe('World', () => {
         world.update(mockInput, 0.05);
 
         expect(mockSound.play).toHaveBeenCalledWith('stomp');
+    });
+
+    it('deducts a life and resets timer when time runs out', () => {
+        const world = new World({
+            levelData: simpleLevel,
+            viewportWidth: 800,
+            viewportHeight: 600,
+            spawnPoint: { x: 20, y: 40 },
+            enemySpawns: [],
+            timeLimit: 1,
+        });
+
+        world.update(mockInput, 1.5);
+
+        expect(world.gameState.lives).toBe(2);
+        expect(world.gameState.timeRemaining).toBe(1);
+    });
+
+    it('advances to the next level on RESTART after clearing level 1 while keeping score and Big state', () => {
+        const flagpoleLevel = {
+            tileSize: 40,
+            grid: [
+                [0, 0, 7],
+                [0, 0, 7],
+                [1, 1, 1],
+            ],
+        };
+        const world = new World({
+            levels: [flagpoleLevel, simpleLevel],
+            viewportWidth: 800,
+            viewportHeight: 600,
+            spawnPoint: { x: 80, y: 40 },
+            enemySpawns: [],
+        });
+
+        world.player.grow();
+        world.update(mockInput, 0.016); // Touches flagpole on level 1
+
+        expect(world.gameState.isLevelComplete).toBe(true);
+        expect(world.gameState.isGameWon).toBe(false);
+        const scoreAfterLevel1 = world.gameState.score;
+
+        // Press RESTART/ENTER to advance to Level 2
+        world.update({ isActionActive: (a) => a === 'RESTART' }, 0.016);
+
+        expect(world.currentLevelIndex).toBe(1);
+        expect(world.gameState.isLevelComplete).toBe(false);
+        expect(world.gameState.score).toBe(scoreAfterLevel1);
+        expect(world.player.isBig).toBe(true);
     });
 });

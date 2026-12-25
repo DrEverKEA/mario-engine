@@ -1,13 +1,15 @@
 /**
- * Tracks core gameplay progression: score, coins, lives, and Game Over state.
+ * Tracks core gameplay progression: score, coins, lives, timer, and win/loss states.
  */
 export class GameState {
     /**
      * @param {Object} [config={}]
      * @param {number} [config.lives=3] - Starting number of lives.
+     * @param {number} [config.timeLimit=400] - Level countdown duration in seconds.
      */
     constructor(config = {}) {
         this.initialLives = config.lives ?? 3;
+        this.timeLimit = config.timeLimit ?? 400;
         this.reset();
     }
 
@@ -24,6 +26,9 @@ export class GameState {
         /** @type {number} */
         this.lives = this.initialLives;
 
+        /** @type {number} */
+        this.timeRemaining = this.timeLimit;
+
         /** @type {boolean} */
         this.isGameOver = false;
 
@@ -31,24 +36,29 @@ export class GameState {
         this.isLevelComplete = false;
 
         /** @type {boolean} */
+        this.isGameWon = false;
+
+        /** @type {boolean} */
         this.isPaused = false;
     }
 
     /**
-     * Toggles the paused state (ignored if the game is already over or won).
+     * Resets only the level timer (used on respawn or advancing to the next level).
      */
-    togglePause() {
-        if (this.isGameOver || this.isLevelComplete) return;
-        this.isPaused = !this.isPaused;
+    resetTimer() {
+        this.timeRemaining = this.timeLimit;
     }
 
     /**
-     * Marks the current level as cleared and awards a completion bonus.
+     * Advances the level countdown timer.
+     *
+     * @param {number} dt - Delta time in seconds.
+     * @returns {boolean} True on the exact frame the timer hits 0.
      */
-    completeLevel() {
-        if (this.isLevelComplete || this.isGameOver) return;
-        this.isLevelComplete = true;
-        this.addScore(1000);
+    tickTimer(dt) {
+        if (this.timeRemaining <= 0) return false;
+        this.timeRemaining = Math.max(0, this.timeRemaining - dt);
+        return this.timeRemaining === 0;
     }
 
     /**
@@ -82,5 +92,27 @@ export class GameState {
         if (this.lives === 0) {
             this.isGameOver = true;
         }
+    }
+
+    /**
+     * Toggles the paused state (ignored if the game is already over or won).
+     */
+    togglePause() {
+        if (this.isGameOver || this.isLevelComplete || this.isGameWon) return;
+        this.isPaused = !this.isPaused;
+    }
+
+    /**
+     * Marks the current level as cleared, awarding a base +1000 bonus plus
+     * 10 points per remaining second.
+     *
+     * @param {boolean} [isFinalLevel=false] - True if this was the last level in the queue.
+     */
+    completeLevel(isFinalLevel = false) {
+        if (this.isLevelComplete || this.isGameOver) return;
+        this.isLevelComplete = true;
+        this.isGameWon = isFinalLevel;
+        const timeBonus = Math.floor(this.timeRemaining) * 10;
+        this.addScore(1000 + timeBonus);
     }
 }

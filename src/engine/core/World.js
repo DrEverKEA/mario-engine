@@ -9,24 +9,27 @@ import { SoundManager } from '../audio/SoundManager';
 
 export class World {
     constructor(config) {
-        this.levelData = config.levelData;
+        this.levels = config.levels ?? [config.levelData];
+        this.currentLevelIndex = 0;
         this.viewportWidth = config.viewportWidth;
         this.viewportHeight = config.viewportHeight;
         this.spawnPoint = config.spawnPoint ?? { x: 60, y: 100 };
-        this.enemySpawns = config.enemySpawns ?? [
+        this.defaultEnemySpawns = config.enemySpawns ?? [
             { x: 420, y: 480 },
             { x: 820, y: 480 },
         ];
         this.sound = config.sound ?? new SoundManager();
-        this.wasMutePressed = false;
 
         this.physics = new PhysicsEngine({
             gravity: 1600,
             maxFallSpeed: 800,
         });
-        this.gameState = new GameState({ lives: 3 });
+        this.gameState = new GameState({
+            lives: 3,
+            timeLimit: config.timeLimit ?? 400,
+        });
 
-        /** @type {boolean} Edge-detection trackers for system keys */
+        this.wasMutePressed = false;
         this.wasPausePressed = false;
         this.wasRestartPressed = false;
 
@@ -34,15 +37,44 @@ export class World {
     }
 
     /**
-     * Rebuilds the TileMap, Player, Enemies, Items, Camera, and GameState for a fresh run.
+     * Resets the entire game back to Level 1 with a fresh GameState.
      */
     reset() {
+        this.currentLevelIndex = 0;
         this.gameState.reset();
-        this.tileMap = new TileMap(this.levelData);
+        this._loadLevel(this.currentLevelIndex, false);
+    }
+
+    /**
+     * Advances to the next level in the queue, preserving score, coins, lives, and Big Mario state.
+     */
+    nextLevel() {
+        if (this.currentLevelIndex >= this.levels.length - 1) return;
+        this.currentLevelIndex += 1;
+        this.gameState.isLevelComplete = false;
+        this.gameState.resetTimer();
+        this._loadLevel(this.currentLevelIndex, true);
+    }
+
+    /**
+     * Builds the TileMap, Player, Enemies, Items, and Camera for a specific level index.
+     *
+     * @param {number} index
+     * @param {boolean} preservePowerState
+     * @private
+     */
+    _loadLevel(index, preservePowerState) {
+        const levelData = this.levels[index];
+        const wasBig = preservePowerState && this.player?.isBig;
+
+        this.tileMap = new TileMap(levelData);
         this.player = new Player({ x: this.spawnPoint.x, y: this.spawnPoint.y });
-        this.enemies = this.enemySpawns.map(
-            (pos) => new Goomba({ x: pos.x, y: pos.y })
-        );
+        if (wasBig) {
+            this.player.grow();
+        }
+
+        const spawns = levelData.enemySpawns ?? this.defaultEnemySpawns;
+        this.enemies = spawns.map((pos) => new Goomba({ x: pos.x, y: pos.y }));
         this.items = [];
 
         this.worldHeight = this.tileMap.rows * this.tileMap.tileSize;
@@ -56,7 +88,6 @@ export class World {
     }
 
     update(input, dt) {
-        // 1. System controls (edge-detected so holding keys doesn't flicker)
         const isMutePressed = input.isActionActive('MUTE');
         if (isMutePressed && !this.wasMutePressed) {
             this.sound.toggleMute();
@@ -72,7 +103,12 @@ export class World {
 
         const isRestartPressed = input.isActionActive('RESTART');
         if (isRestartPressed && !this.wasRestartPressed) {
-            if (this.gameState.isGameOver || this.gameState.isLevelComplete || this.gameState.isPaused) {
+            if (this.gameState.isLevelComplete && !this.gameState.isGameWon) {
+                this.nextLevel();
+                this.wasRestartPressed = isRestartPressed;
+                return;
+            }
+            if (this.gameState.isGameOver || this.gameState.isGameWon || this.gameState.isPaused) {
                 this.reset();
                 this.wasRestartPressed = isRestartPressed;
                 return;
@@ -80,8 +116,19 @@ export class World {
         }
         this.wasRestartPressed = isRestartPressed;
 
-        // 2. Freeze simulation while paused, won, or game over
         if (this.gameState.isPaused || this.gameState.isGameOver || this.gameState.isLevelComplete) {
+            return;
+        }
+
+        // Countdown timer check
+        if (this.gameState.tickTimer(dt)) {
+            this.gameState.loseLife();
+            this.sound.play(this.gameState.isGameOver ? 'gameOver' : 'damage');
+            if (!this.gameState.isGameOver) {
+                this.gameState.resetTimer();
+                this.player.respawn(this.spawnPoint.x, this.spawnPoint.y);
+                this.camera.follow(this.player);
+            }
             return;
         }
 
@@ -98,13 +145,17 @@ export class World {
         if (this.player.y > this.worldHeight) {
             this.gameState.loseLife();
             this.sound.play(this.gameState.isGameOver ? 'gameOver' : 'damage');
-            this.player.respawn(this.spawnPoint.x, this.spawnPoint.y);
-            this.camera.follow(this.player);
+            if (!this.gameState.isGameOver) {
+                this.gameState.resetTimer();
+                this.player.respawn(this.spawnPoint.x, this.spawnPoint.y);
+                this.camera.follow(this.player);
+            }
             return;
         }
 
         if (this.tileMap.isTouchingTile(this.player, TILE_IDS.FLAGPOLE)) {
-            this.gameState.completeLevel();
+            const isFinalLevel = this.currentLevelIndex >= this.levels.length - 1;
+            this.gameState.completeLevel(isFinalLevel);
             this.sound.play('levelComplete');
             return;
         }
@@ -192,7 +243,10 @@ export class World {
             } else {
                 this.gameState.loseLife();
                 this.sound.play(this.gameState.isGameOver ? 'gameOver' : 'damage');
-                this.player.respawn(this.spawnPoint.x, this.spawnPoint.y);
+                if (!this.gameState.isGameOver) {
+                    this.gameState.resetTimer();
+                    this.player.respawn(this.spawnPoint.x, this.spawnPoint.y);
+                }
             }
         }
     }
@@ -219,12 +273,14 @@ export class World {
 
     _renderHUD(ctx, canvasWidth, canvasHeight) {
         ctx.fillStyle = '#FFFFFF';
-        ctx.font = 'bold 20px monospace';
+        ctx.font = 'bold 18px monospace';
         ctx.textAlign = 'left';
 
         ctx.fillText(`SCORE: ${String(this.gameState.score).padStart(6, '0')}`, 20, 32);
-        ctx.fillText(`COINS: ${String(this.gameState.coins).padStart(2, '0')}`, 260, 32);
-        ctx.fillText(`LIVES: ${this.gameState.lives}`, 440, 32);
+        ctx.fillText(`COINS: ${String(this.gameState.coins).padStart(2, '0')}`, 210, 32);
+        ctx.fillText(`WORLD: 1-${this.currentLevelIndex + 1}`, 360, 32);
+        ctx.fillText(`TIME: ${String(Math.ceil(this.gameState.timeRemaining)).padStart(3, '0')}`, 510, 32);
+        ctx.fillText(`LIVES: ${this.gameState.lives}`, 660, 32);
 
         if (this.gameState.isPaused || this.gameState.isGameOver || this.gameState.isLevelComplete) {
             ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
@@ -234,17 +290,21 @@ export class World {
             ctx.font = 'bold 48px monospace';
             ctx.textAlign = 'center';
 
-            const title = this.gameState.isLevelComplete
-                ? 'LEVEL COMPLETE!'
-                : this.gameState.isGameOver
-                    ? 'GAME OVER'
-                    : 'PAUSED';
+            const title = this.gameState.isGameWon
+                ? 'YOU WIN!'
+                : this.gameState.isLevelComplete
+                    ? 'LEVEL COMPLETE!'
+                    : this.gameState.isGameOver
+                        ? 'GAME OVER'
+                        : 'PAUSED';
             ctx.fillText(title, canvasWidth / 2, canvasHeight / 2 - 10);
 
             ctx.font = 'bold 18px monospace';
             const subtitle = this.gameState.isPaused
                 ? 'Press P / ESC to Resume  |  Press R to Restart'
-                : 'Press R or ENTER to Play Again';
+                : this.gameState.isLevelComplete && !this.gameState.isGameWon
+                    ? 'Press ENTER or R for Next Level'
+                    : 'Press ENTER or R to Play Again';
             ctx.fillText(subtitle, canvasWidth / 2, canvasHeight / 2 + 35);
         }
     }
