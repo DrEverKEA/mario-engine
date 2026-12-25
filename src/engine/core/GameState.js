@@ -29,6 +29,17 @@ export class GameState {
 
         /** @type {boolean} */
         this.isLevelComplete = false;
+
+        /** @type {boolean} */
+        this.isPaused = false;
+    }
+
+    /**
+     * Toggles the paused state (ignored if the game is already over or won).
+     */
+    togglePause() {
+        if (this.isGameOver || this.isLevelComplete) return;
+        this.isPaused = !this.isPaused;
     }
 
     /**

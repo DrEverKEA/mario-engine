@@ -8,30 +8,44 @@ import { GameState } from './GameState';
 
 export class World {
     constructor(config) {
+        this.levelData = config.levelData;
+        this.viewportWidth = config.viewportWidth;
+        this.viewportHeight = config.viewportHeight;
         this.spawnPoint = config.spawnPoint ?? { x: 60, y: 100 };
+        this.enemySpawns = config.enemySpawns ?? [
+            { x: 420, y: 480 },
+            { x: 820, y: 480 },
+        ];
+
         this.physics = new PhysicsEngine({
             gravity: 1600,
             maxFallSpeed: 800,
         });
-        this.tileMap = new TileMap(config.levelData);
         this.gameState = new GameState({ lives: 3 });
-        this.player = new Player({ x: this.spawnPoint.x, y: this.spawnPoint.y });
 
-        const defaultEnemies = [
-            { x: 420, y: 480 },
-            { x: 820, y: 480 },
-        ];
-        this.enemies = (config.enemySpawns ?? defaultEnemies).map(
+        /** @type {boolean} Edge-detection trackers for system keys */
+        this.wasPausePressed = false;
+        this.wasRestartPressed = false;
+
+        this.reset();
+    }
+
+    /**
+     * Rebuilds the TileMap, Player, Enemies, Items, Camera, and GameState for a fresh run.
+     */
+    reset() {
+        this.gameState.reset();
+        this.tileMap = new TileMap(this.levelData);
+        this.player = new Player({ x: this.spawnPoint.x, y: this.spawnPoint.y });
+        this.enemies = this.enemySpawns.map(
             (pos) => new Goomba({ x: pos.x, y: pos.y })
         );
-
-        /** @type {Mushroom[]} Active power-up items in the world */
         this.items = [];
 
         this.worldHeight = this.tileMap.rows * this.tileMap.tileSize;
         this.camera = new Camera({
-            viewportWidth: config.viewportWidth,
-            viewportHeight: config.viewportHeight,
+            viewportWidth: this.viewportWidth,
+            viewportHeight: this.viewportHeight,
             worldWidth: this.tileMap.cols * this.tileMap.tileSize,
             worldHeight: this.worldHeight,
             allowScrollBack: true,
@@ -39,7 +53,27 @@ export class World {
     }
 
     update(input, dt) {
-        if (this.gameState.isGameOver || this.gameState.isLevelComplete) return;
+        // 1. System controls (edge-detected so holding P/R doesn't flicker)
+        const isPausePressed = input.isActionActive('PAUSE');
+        if (isPausePressed && !this.wasPausePressed) {
+            this.gameState.togglePause();
+        }
+        this.wasPausePressed = isPausePressed;
+
+        const isRestartPressed = input.isActionActive('RESTART');
+        if (isRestartPressed && !this.wasRestartPressed) {
+            if (this.gameState.isGameOver || this.gameState.isLevelComplete || this.gameState.isPaused) {
+                this.reset();
+                this.wasRestartPressed = isRestartPressed;
+                return;
+            }
+        }
+        this.wasRestartPressed = isRestartPressed;
+
+        // 2. Freeze simulation while paused, won, or game over
+        if (this.gameState.isPaused || this.gameState.isGameOver || this.gameState.isLevelComplete) {
+            return;
+        }
 
         this.player.updateTimers(dt);
         this.player.handleInput(input, dt);
@@ -49,7 +83,6 @@ export class World {
             }
         });
 
-        // Pit hazard check
         if (this.player.y > this.worldHeight) {
             this.gameState.loseLife();
             this.player.respawn(this.spawnPoint.x, this.spawnPoint.y);
@@ -57,13 +90,11 @@ export class World {
             return;
         }
 
-        // Flagpole win condition check
         if (this.tileMap.isTouchingTile(this.player, TILE_IDS.FLAGPOLE)) {
             this.gameState.completeLevel();
             return;
         }
 
-        // Update power-up items (Mushrooms)
         for (const item of this.items) {
             if (!item.isAlive) continue;
 
@@ -81,7 +112,6 @@ export class World {
             }
         }
 
-        // Update enemies & player-vs-enemy collisions
         for (const enemy of this.enemies) {
             if (!enemy.isAlive) continue;
 
@@ -174,15 +204,26 @@ export class World {
         ctx.fillText(`COINS: ${String(this.gameState.coins).padStart(2, '0')}`, 260, 32);
         ctx.fillText(`LIVES: ${this.gameState.lives}`, 440, 32);
 
-        if (this.gameState.isGameOver || this.gameState.isLevelComplete) {
+        if (this.gameState.isPaused || this.gameState.isGameOver || this.gameState.isLevelComplete) {
             ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
             ctx.fillRect(0, 0, canvasWidth, canvasHeight);
 
             ctx.fillStyle = '#FFFFFF';
             ctx.font = 'bold 48px monospace';
             ctx.textAlign = 'center';
-            const message = this.gameState.isLevelComplete ? 'LEVEL COMPLETE!' : 'GAME OVER';
-            ctx.fillText(message, canvasWidth / 2, canvasHeight / 2);
+
+            const title = this.gameState.isLevelComplete
+                ? 'LEVEL COMPLETE!'
+                : this.gameState.isGameOver
+                    ? 'GAME OVER'
+                    : 'PAUSED';
+            ctx.fillText(title, canvasWidth / 2, canvasHeight / 2 - 10);
+
+            ctx.font = 'bold 18px monospace';
+            const subtitle = this.gameState.isPaused
+                ? 'Press P / ESC to Resume  |  Press R to Restart'
+                : 'Press R or ENTER to Play Again';
+            ctx.fillText(subtitle, canvasWidth / 2, canvasHeight / 2 + 35);
         }
     }
 }

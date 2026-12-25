@@ -26,4 +26,18 @@ describe('GameState', () => {
         expect(state.lives).toBe(0);
         expect(state.isGameOver).toBe(true);
     });
+
+    it('toggles pause only while actively playing', () => {
+        const state = new GameState({ lives: 1 });
+        state.togglePause();
+        expect(state.isPaused).toBe(true);
+
+        state.togglePause();
+        expect(state.isPaused).toBe(false);
+
+        // Cannot pause after Game Over
+        state.loseLife();
+        state.togglePause();
+        expect(state.isPaused).toBe(false);
+    });
 });

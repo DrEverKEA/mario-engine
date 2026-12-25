@@ -116,4 +116,33 @@ describe('World', () => {
         expect(world.gameState.score).toBe(1000);
     });
 
+    it('freezes simulation when paused and resets cleanly on RESTART', () => {
+        const world = new World({
+            levelData: simpleLevel,
+            viewportWidth: 800,
+            viewportHeight: 600,
+            spawnPoint: { x: 20, y: 40 },
+            enemySpawns: [{ x: 100, y: 88 }],
+        });
+
+        const press = (action) => ({ isActionActive: (a) => a === action });
+
+        // Pause the game
+        world.update(press('PAUSE'), 0.016);
+        expect(world.gameState.isPaused).toBe(true);
+
+        // Physics should not advance while paused
+        const yBefore = world.player.y;
+        world.update(mockInput, 0.1);
+        expect(world.player.y).toBe(yBefore);
+
+        // Modify state, then press RESTART while paused
+        world.gameState.addScore(500);
+        world.update(press('RESTART'), 0.016);
+
+        expect(world.gameState.isPaused).toBe(false);
+        expect(world.gameState.score).toBe(0);
+        expect(world.player.x).toBe(20);
+        expect(world.player.y).toBe(40);
+    });
 });
