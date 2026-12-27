@@ -6,6 +6,7 @@ import { TileMap, TILE_IDS } from '../level/TileMap';
 import { Camera } from '../renderer/Camera';
 import { GameState } from './GameState';
 import { SoundManager } from '../audio/SoundManager';
+import { ParticleSystem } from '../renderer/ParticleSystem';
 
 export class World {
     constructor(config) {
@@ -32,6 +33,7 @@ export class World {
         this.wasMutePressed = false;
         this.wasPausePressed = false;
         this.wasRestartPressed = false;
+        this.particles = new ParticleSystem();
 
         this.reset();
     }
@@ -85,6 +87,8 @@ export class World {
             worldHeight: this.worldHeight,
             allowScrollBack: true,
         });
+
+        this.particles.clear();
     }
 
     update(input, dt) {
@@ -105,14 +109,11 @@ export class World {
         if (isRestartPressed && !this.wasRestartPressed) {
             if (this.gameState.isLevelComplete && !this.gameState.isGameWon) {
                 this.nextLevel();
-                this.wasRestartPressed = isRestartPressed;
-                return;
-            }
-            if (this.gameState.isGameOver || this.gameState.isGameWon || this.gameState.isPaused) {
+            } else {
                 this.reset();
-                this.wasRestartPressed = isRestartPressed;
-                return;
             }
+            this.wasRestartPressed = isRestartPressed;
+            return;
         }
         this.wasRestartPressed = isRestartPressed;
 
@@ -127,6 +128,7 @@ export class World {
             if (!this.gameState.isGameOver) {
                 this.gameState.resetTimer();
                 this.player.respawn(this.spawnPoint.x, this.spawnPoint.y);
+                this.particles.clear();
                 this.camera.follow(this.player);
             }
             return;
@@ -148,6 +150,7 @@ export class World {
             if (!this.gameState.isGameOver) {
                 this.gameState.resetTimer();
                 this.player.respawn(this.spawnPoint.x, this.spawnPoint.y);
+                this.particles.clear();
                 this.camera.follow(this.player);
             }
             return;
@@ -174,6 +177,7 @@ export class World {
                 item.collect();
                 this.player.grow();
                 this.gameState.addScore(1000);
+                this.particles.spawnFloatingText(item.x + item.width / 2, item.y, '+1000', '#FFD700');
                 this.sound.play('powerUp');
             }
         }
@@ -193,6 +197,7 @@ export class World {
             }
         }
 
+        this.particles.update(dt);
         this.camera.follow(this.player);
     }
 
@@ -202,6 +207,8 @@ export class World {
         if (result === 'COIN') {
             this.gameState.addCoin();
             this.sound.play('coin');
+            this.particles.spawnCoinPop(tile.left, tile.top, this.tileMap.tileSize);
+            this.particles.spawnFloatingText(tile.left + this.tileMap.tileSize / 2, tile.top - 10, '+200', '#FFD700');
         } else if (result === 'MUSHROOM') {
             this.items.push(
                 new Mushroom({
@@ -213,6 +220,8 @@ export class World {
         } else if (result === 'BRICK_SHATTERED') {
             this.gameState.addScore(50);
             this.sound.play('brickBreak');
+            this.particles.spawnBrickDebris(tile.left, tile.top, this.tileMap.tileSize);
+            this.particles.spawnFloatingText(tile.left + this.tileMap.tileSize / 2, tile.top, '+50');
         }
 
         for (const enemy of this.enemies) {
@@ -222,6 +231,7 @@ export class World {
             if (onTileX && onTileY) {
                 enemy.defeat();
                 this.gameState.addScore(100);
+                this.particles.spawnFloatingText(enemy.x + enemy.width / 2, enemy.y, '+100');
                 this.sound.play('stomp');
             }
         }
@@ -235,6 +245,7 @@ export class World {
             enemy.defeat();
             this.player.vy = -420;
             this.gameState.addScore(100);
+            this.particles.spawnFloatingText(enemy.x + enemy.width / 2, enemy.y, '+100');
             this.sound.play('stomp');
         } else if (!this.player.isInvulnerable) {
             if (this.player.isBig) {
@@ -265,6 +276,7 @@ export class World {
             if (enemy.isAlive) enemy.render(ctx);
         }
         this.player.render(ctx);
+        this.particles.render(ctx);
 
         ctx.restore();
 
