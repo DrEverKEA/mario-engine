@@ -1,4 +1,5 @@
 import { Entity } from './Entity';
+import { Animation } from '../renderer/Animation';
 
 /**
  * Represents a playable character (Mario, Luigi, etc.).
@@ -30,6 +31,10 @@ export class Player extends Entity {
 
         /** @type {number} Remaining invulnerability time in seconds */
         this.invulnerabilityTimer = 0;
+
+        this.facingLeft = false;
+        this.walkAnim = new Animation(['mario_walk_1', 'mario_walk_2'], 0.12, true);
+
     }
 
     /** @returns {boolean} */
@@ -99,16 +104,27 @@ export class Player extends Entity {
      * @param {number} dt - Delta time in seconds.
      */
     handleInput(input, dt) {
-        if (input.isActionActive('RIGHT')) {
+        const moveRight = input.isActionActive('RIGHT');
+        const moveLeft = input.isActionActive('LEFT');
+
+        if (moveRight && !moveLeft) {
             this.vx = Math.min(this.vx + this.acceleration * dt, this.maxSpeed);
-        } else if (input.isActionActive('LEFT')) {
+            this.facingLeft = false;
+        } else if (moveLeft && !moveRight) {
             this.vx = Math.max(this.vx - this.acceleration * dt, -this.maxSpeed);
+            this.facingLeft = true;
         } else {
             if (this.vx > 0) {
                 this.vx = Math.max(0, this.vx - this.friction * dt);
             } else if (this.vx < 0) {
                 this.vx = Math.min(0, this.vx + this.friction * dt);
             }
+        }
+
+        if (this.isGrounded && Math.abs(this.vx) > 10) {
+            this.walkAnim.update(dt);
+        } else {
+            this.walkAnim.reset();
         }
 
         const isJumpPressed = input.isActionActive('JUMP');
@@ -133,10 +149,22 @@ export class Player extends Entity {
      *
      * @param {CanvasRenderingContext2D} ctx
      */
-    render(ctx) {
+    render(ctx, spriteSheet = null) {
         if (this.isInvulnerable && Math.floor(this.invulnerabilityTimer * 15) % 2 === 0) {
             return;
         }
+
+        if (spriteSheet) {
+            let frame = 'mario_idle';
+            if (!this.isGrounded) {
+                frame = 'mario_jump';
+            } else if (Math.abs(this.vx) > 10) {
+                frame = this.walkAnim.getCurrentFrame();
+            }
+            spriteSheet.draw(frame, ctx, this.x, this.y, this.width, this.height, this.facingLeft);
+            return;
+        }
+
         super.render(ctx);
     }
 }

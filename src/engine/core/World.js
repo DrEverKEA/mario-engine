@@ -34,6 +34,7 @@ export class World {
         this.wasPausePressed = false;
         this.wasRestartPressed = false;
         this.particles = new ParticleSystem();
+        this.spriteSheet = config.spriteSheet ?? null;
 
         this.reset();
     }
@@ -185,7 +186,7 @@ export class World {
         for (const enemy of this.enemies) {
             if (!enemy.isAlive) continue;
 
-            enemy.update();
+            enemy.update(dt);
             this.physics.applyPhysics(enemy, dt, this.tileMap, ({ side }) => {
                 if (side === 'left' || side === 'right') {
                     enemy.reverseDirection();
@@ -268,14 +269,14 @@ export class World {
         ctx.save();
         ctx.translate(-Math.round(this.camera.x), -Math.round(this.camera.y));
 
-        this.tileMap.render(ctx);
+        this.tileMap.render(ctx, this.spriteSheet);
         for (const item of this.items) {
-            if (item.isAlive) item.render(ctx);
+            if (item.isAlive) item.render(ctx, this.spriteSheet);
         }
         for (const enemy of this.enemies) {
-            if (enemy.isAlive) enemy.render(ctx);
+            if (enemy.isAlive) enemy.render(ctx, this.spriteSheet);
         }
-        this.player.render(ctx);
+        this.player.render(ctx, this.spriteSheet);
         this.particles.render(ctx);
 
         ctx.restore();

@@ -38,6 +38,16 @@ export class Mushroom extends Entity {
         this.vx = this.direction * this.speed;
     }
 
+    render(ctx, spriteSheet = null) {
+        if (!this.isAlive) return;
+        if (spriteSheet) {
+            spriteSheet.draw('mushroom', ctx, this.x, this.y, this.width, this.height);
+            return;
+        }
+        ctx.fillStyle = '#E52521';
+        ctx.fillRect(this.x, this.y, this.width, this.height);
+    }
+
     /**
      * Reverses horizontal direction when hitting a wall or pipe.
      */

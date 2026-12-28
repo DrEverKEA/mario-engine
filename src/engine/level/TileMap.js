@@ -26,6 +26,15 @@ const TILE_COLORS = {
     [TILE_IDS.FLAGPOLE]: '#E8F5E9',
 };
 
+const TILE_SPRITES = {
+    [TILE_IDS.GROUND]: 'tile_ground',
+    [TILE_IDS.BRICK]: 'tile_brick',
+    [TILE_IDS.QUESTION]: 'tile_question',
+    [TILE_IDS.MUSHROOM_BLOCK]: 'tile_question',
+    [TILE_IDS.USED_BLOCK]: 'tile_used',
+    [TILE_IDS.PIPE]: 'tile_pipe',
+};
+
 export class TileMap {
     constructor(levelData) {
         this.tileSize = levelData.tileSize;
@@ -140,7 +149,7 @@ export class TileMap {
         return tiles;
     }
 
-    render(ctx) {
+    render(ctx, spriteSheet = null) {
         for (let row = 0; row < this.rows; row++) {
             for (let col = 0; col < this.cols; col++) {
                 const tileId = this.grid[row][col];
@@ -153,6 +162,12 @@ export class TileMap {
                     // Draw a thin centered flagpole
                     ctx.fillStyle = TILE_COLORS[tileId];
                     ctx.fillRect(x + this.tileSize * 0.4, y, this.tileSize * 0.2, this.tileSize);
+                    continue;
+                }
+
+                const spriteName = TILE_SPRITES[tileId];
+                if (spriteSheet && spriteName && spriteSheet.has(spriteName)) {
+                    spriteSheet.draw(spriteName, ctx, x, y, this.tileSize, this.tileSize);
                     continue;
                 }
 

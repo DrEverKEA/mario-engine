@@ -4,6 +4,7 @@ import { InputHandler } from "./engine/input/InputHandler";
 import { World } from "./engine/core/World";
 import level1Data from "./games/smb1/levels/level1-1.json";
 import level2Data from "./games/smb1/levels/level1-2.json";
+import { createProceduralAtlas } from "./games/smb1/sprites/createProceduralAtlas";
 
 /**
  * React bridge component that mounts the HTML5 Canvas and initializes
@@ -23,6 +24,7 @@ export default function GameCanvas() {
       levels: [level1Data, level2Data],
       viewportWidth: canvas.width,
       viewportHeight: canvas.height,
+      spriteSheet: createProceduralAtlas(),
     });
 
     const loop = new GameLoop(
