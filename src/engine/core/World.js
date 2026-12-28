@@ -9,6 +9,7 @@ import { SoundManager } from '../audio/SoundManager';
 import { ParticleSystem } from '../renderer/ParticleSystem';
 import { FireFlower } from '../entities/FireFlower';
 import { Fireball } from '../entities/Fireball';
+import { Koopa } from '../entities/Koopa';
 
 export class World {
     constructor(config) {
@@ -85,7 +86,11 @@ export class World {
         }
 
         const spawns = levelData.enemySpawns ?? this.defaultEnemySpawns;
-        this.enemies = spawns.map((pos) => new Goomba({ x: pos.x, y: pos.y }));
+        this.enemies = spawns.map((pos) =>
+            pos.type === 'koopa'
+                ? new Koopa({ x: pos.x, y: pos.y })
+                : new Goomba({ x: pos.x, y: pos.y })
+        );
         this.items = [];
 
         this.worldHeight = this.tileMap.rows * this.tileMap.tileSize;
@@ -227,6 +232,20 @@ export class World {
             }
         }
 
+        for (const shell of this.enemies) {
+            if (!shell.isAlive || shell.state !== 'shell_sliding') continue;
+
+            for (const other of this.enemies) {
+                if (other === shell || !other.isAlive) continue;
+                if (this.physics.checkAABBOverlap(shell, other)) {
+                    other.defeat();
+                    this.gameState.addScore(100);
+                    this.particles.spawnFloatingText(other.x + other.width / 2, other.y, '+100');
+                    this.sound.play('stomp');
+                }
+            }
+        }
+
         for (const fireball of this.projectiles) {
             if (!fireball.isAlive) continue;
 
@@ -298,11 +317,35 @@ export class World {
     }
 
     _handlePlayerEnemyCollision(enemy, dt) {
+        // 1. Touching a stationary shell from any angle kicks it
+        if (enemy.state === 'shell_idle') {
+            const playerCenter = this.player.x + this.player.width / 2;
+            const enemyCenter = enemy.x + enemy.width / 2;
+            const kickDir = playerCenter < enemyCenter ? 1 : -1;
+
+            enemy.kick(kickDir);
+            // Push shell just outside player's hitbox so it doesn't damage on the next frame
+            enemy.x =
+                kickDir === 1
+                    ? this.player.x + this.player.width + 2
+                    : this.player.x - enemy.width - 2;
+
+            if (this.player.vy > 0) {
+                this.player.vy = -300;
+            }
+            this.sound.play('stomp');
+            return;
+        }
+
         const prevBottom = this.player.y + this.player.height - this.player.vy * dt;
         const isStomp = this.player.vy > 0 && prevBottom <= enemy.y + enemy.height * 0.5;
 
         if (isStomp) {
-            enemy.defeat();
+            if (typeof enemy.enterShell === 'function') {
+                enemy.enterShell();
+            } else {
+                enemy.defeat();
+            }
             this.player.vy = -420;
             this.gameState.addScore(100);
             this.particles.spawnFloatingText(enemy.x + enemy.width / 2, enemy.y, '+100');

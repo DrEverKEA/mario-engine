@@ -239,4 +239,74 @@ describe('World', () => {
         expect(world.enemies[0].isAlive).toBe(false);
         expect(world.gameState.score).toBeGreaterThanOrEqual(100);
     });
+
+    it('stomps a Koopa into a shell, kicks it, and chain-defeats a Goomba', () => {
+        const world = new World({
+            levelData: simpleLevel,
+            viewportWidth: 800,
+            viewportHeight: 600,
+            spawnPoint: { x: 40, y: 40 },
+            enemySpawns: [
+                { x: 60, y: 76, type: 'koopa' },
+                { x: 130, y: 88 },
+            ],
+        });
+
+        const [koopa, goomba] = world.enemies;
+
+        // 1. Stomp the Koopa from above
+        world.player.x = 60;
+        world.player.y = 42;
+        world.player.vy = 200;
+        world.update(mockInput, 0.05);
+
+        expect(koopa.state).toBe('shell_idle');
+        expect(koopa.isAlive).toBe(true);
+
+        // 2. Walk into the stationary shell from the left to kick it right
+        world.player.x = koopa.x - world.player.width + 6;
+        world.player.y = koopa.y;
+        world.player.vy = 0;
+        world.update(mockInput, 0.016);
+
+        expect(koopa.state).toBe('shell_sliding');
+
+        // 3. Advance simulation until the sliding shell hits the Goomba
+        for (let i = 0; i < 20; i++) {
+            world.update(mockInput, 0.016);
+        }
+
+        expect(goomba.isAlive).toBe(false);
+        expect(world.gameState.score).toBeGreaterThanOrEqual(200);
+    });
+
+    it('destroys a fireball when it hits a pipe or brick wall horizontally', () => {
+        const wallLevel = {
+            tileSize: 40,
+            grid: [
+                [0, 0, 0, 0],
+                [0, 0, 4, 0],
+                [0, 0, 4, 0],
+                [1, 1, 1, 1],
+            ],
+        };
+        const world = new World({
+            levelData: wallLevel,
+            viewportWidth: 800,
+            viewportHeight: 600,
+            spawnPoint: { x: 20, y: 80 },
+            enemySpawns: [],
+        });
+
+        world.player.grantFire();
+        world.update({ isActionActive: (a) => a === 'FIRE' }, 0.016);
+        expect(world.projectiles).toHaveLength(1);
+
+        // Advance enough frames for the fireball to reach the pipe at x = 80
+        for (let i = 0; i < 15; i++) {
+            world.update(mockInput, 0.016);
+        }
+
+        expect(world.projectiles).toHaveLength(0);
+    });
 });

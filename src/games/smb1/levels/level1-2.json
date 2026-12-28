@@ -2,7 +2,7 @@
   "name": "SMB1 - World 1-2 (Prototype)",
   "tileSize": 40,
   "enemySpawns": [
-    { "x": 380, "y": 480 },
+    { "x": 380, "y": 476, "type": "koopa" },
     { "x": 760, "y": 480 },
     { "x": 1160, "y": 480 }
   ],

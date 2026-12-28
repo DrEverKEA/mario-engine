@@ -19,7 +19,7 @@ export class PhysicsEngine {
      * @param {import('../entities/Entity').Entity} entity - The entity to update.
      * @param {number} dt - Delta time in seconds.
      * @param {import('../level/TileMap').TileMap} tileMap - The active level's tile map.
-     * @param {function({ entity: Object, tile: Object, side: 'left' | 'right' | 'bottom' }): void} [onTileCollision=null] - Optional callback fired on tile impacts.
+     * @param {function({ entity: Object, tile: Object, side: 'left' | 'right' | 'top' | 'bottom' }): void} [onTileCollision=null] - Optional callback fired on tile impacts.
      */
     applyPhysics(entity, dt, tileMap, onTileCollision = null) {
         // --- STEP 1: HORIZONTAL MOVEMENT & WALL COLLISIONS ---
@@ -33,12 +33,14 @@ export class PhysicsEngine {
                 if (onTileCollision) {
                     onTileCollision({ entity, tile, side: 'right' });
                 }
+                break;
             } else if (entity.vx < 0) {
                 entity.x = tile.right;
                 entity.vx = 0;
                 if (onTileCollision) {
                     onTileCollision({ entity, tile, side: 'left' });
                 }
+                break;
             }
         }
 
@@ -55,12 +57,17 @@ export class PhysicsEngine {
                 entity.y = tile.top - entity.height;
                 entity.vy = 0;
                 entity.isGrounded = true;
+                if (onTileCollision) {
+                    onTileCollision({ entity, tile, side: 'top' });
+                }
+                break;
             } else if (entity.vy < 0) {
                 entity.y = tile.bottom;
                 entity.vy = 0;
                 if (onTileCollision) {
                     onTileCollision({ entity, tile, side: 'bottom' });
                 }
+                break;
             }
         }
     }
