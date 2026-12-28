@@ -35,6 +35,9 @@ export class Player extends Entity {
         this.facingLeft = false;
         this.walkAnim = new Animation(['mario_walk_1', 'mario_walk_2'], 0.12, true);
 
+        /** @type {boolean} */
+        this.hasFire = false;
+
     }
 
     /** @returns {boolean} */
@@ -68,6 +71,17 @@ export class Player extends Entity {
         this.y += 32;
         this.height = 32;
         this.invulnerabilityTimer = iFrameDuration;
+        this.hasFire = false;
+    }
+
+    /**
+     * Grants Fire Mario power (also grows the player if currently Small).
+     */
+    grantFire() {
+        if (!this.isBig) {
+            this.grow();
+        }
+        this.hasFire = true;
     }
 
     /**
@@ -84,6 +98,7 @@ export class Player extends Entity {
         this.vx = 0;
         this.vy = 0;
         this.invulnerabilityTimer = 0;
+        this.hasFire = false;
     }
 
     /**

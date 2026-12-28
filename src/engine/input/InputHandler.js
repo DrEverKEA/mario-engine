@@ -17,6 +17,7 @@ export class InputHandler {
             PAUSE: ['KeyP', 'Escape'],
             RESTART: ['KeyR', 'Enter'],
             MUTE: ['KeyM'],
+            FIRE: ['KeyF', 'ShiftLeft', 'ShiftRight'],
         };
 
         // Bind listeners to the browser window

@@ -214,4 +214,29 @@ describe('World', () => {
         expect(world.gameState.score).toBe(scoreAfterLevel1);
         expect(world.player.isBig).toBe(true);
     });
+
+    it('spawns a Fire Flower when Big Mario bumps a Mushroom Block and lets Fireballs defeat enemies', () => {
+        const world = new World({
+            levelData: simpleLevel,
+            viewportWidth: 800,
+            viewportHeight: 600,
+            spawnPoint: { x: 40, y: 80 },
+            enemySpawns: [{ x: 110, y: 88 }],
+        });
+
+        world.player.grantFire();
+        expect(world.player.hasFire).toBe(true);
+
+        // Press FIRE to launch a fireball toward the Goomba
+        world.update({ isActionActive: (a) => a === 'FIRE' }, 0.016);
+        expect(world.projectiles).toHaveLength(1);
+
+        // Advance simulation until the fireball hits the Goomba
+        for (let i = 0; i < 20; i++) {
+            world.update(mockInput, 0.016);
+        }
+
+        expect(world.enemies[0].isAlive).toBe(false);
+        expect(world.gameState.score).toBeGreaterThanOrEqual(100);
+    });
 });

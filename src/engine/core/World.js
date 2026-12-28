@@ -7,6 +7,8 @@ import { Camera } from '../renderer/Camera';
 import { GameState } from './GameState';
 import { SoundManager } from '../audio/SoundManager';
 import { ParticleSystem } from '../renderer/ParticleSystem';
+import { FireFlower } from '../entities/FireFlower';
+import { Fireball } from '../entities/Fireball';
 
 export class World {
     constructor(config) {
@@ -35,6 +37,8 @@ export class World {
         this.wasRestartPressed = false;
         this.particles = new ParticleSystem();
         this.spriteSheet = config.spriteSheet ?? null;
+        this.wasFirePressed = false;
+        this.projectiles = [];
 
         this.reset();
     }
@@ -69,10 +73,14 @@ export class World {
     _loadLevel(index, preservePowerState) {
         const levelData = this.levels[index];
         const wasBig = preservePowerState && this.player?.isBig;
+        const wasFire = preservePowerState && this.player?.hasFire;
 
         this.tileMap = new TileMap(levelData);
         this.player = new Player({ x: this.spawnPoint.x, y: this.spawnPoint.y });
-        if (wasBig) {
+
+        if (wasFire) {
+            this.player.grantFire();
+        } else if (wasBig) {
             this.player.grow();
         }
 
@@ -89,6 +97,7 @@ export class World {
             allowScrollBack: true,
         });
 
+        this.projectiles = [];
         this.particles.clear();
     }
 
@@ -139,6 +148,22 @@ export class World {
         if (this.player.handleInput(input, dt)) {
             this.sound.play('jump');
         }
+
+        const isFirePressed = input.isActionActive('FIRE');
+        if (isFirePressed && !this.wasFirePressed && this.player.hasFire && this.projectiles.length < 2) {
+            const dir = this.player.facingLeft ? -1 : 1;
+            const spawnX = dir === 1 ? this.player.x + this.player.width : this.player.x - 14;
+            this.projectiles.push(
+                new Fireball({
+                    x: spawnX,
+                    y: this.player.y + this.player.height * 0.35,
+                    direction: dir,
+                })
+            );
+            this.sound.play('fireball');
+        }
+        this.wasFirePressed = isFirePressed;
+
         this.physics.applyPhysics(this.player, dt, this.tileMap, ({ tile, side }) => {
             if (side === 'bottom') {
                 this._handleTileBump(tile);
@@ -176,7 +201,11 @@ export class World {
 
             if (this.physics.checkAABBOverlap(this.player, item)) {
                 item.collect();
-                this.player.grow();
+                if (item.type === 'fireFlower') {
+                    this.player.grantFire();
+                } else {
+                    this.player.grow();
+                }
                 this.gameState.addScore(1000);
                 this.particles.spawnFloatingText(item.x + item.width / 2, item.y, '+1000', '#FFD700');
                 this.sound.play('powerUp');
@@ -198,6 +227,35 @@ export class World {
             }
         }
 
+        for (const fireball of this.projectiles) {
+            if (!fireball.isAlive) continue;
+
+            fireball.update(dt);
+            this.physics.applyPhysics(fireball, dt, this.tileMap, ({ side }) => {
+                if (side === 'top') {
+                    fireball.bounce();
+                } else if (side === 'left' || side === 'right') {
+                    fireball.destroy();
+                }
+            });
+
+            if (fireball.y > this.worldHeight) {
+                fireball.destroy();
+            }
+
+            for (const enemy of this.enemies) {
+                if (!enemy.isAlive || !fireball.isAlive) continue;
+                if (this.physics.checkAABBOverlap(fireball, enemy)) {
+                    enemy.defeat();
+                    fireball.destroy();
+                    this.gameState.addScore(100);
+                    this.particles.spawnFloatingText(enemy.x + enemy.width / 2, enemy.y, '+100');
+                    this.sound.play('stomp');
+                }
+            }
+        }
+        this.projectiles = this.projectiles.filter((p) => p.isAlive);
+
         this.particles.update(dt);
         this.camera.follow(this.player);
     }
@@ -211,8 +269,9 @@ export class World {
             this.particles.spawnCoinPop(tile.left, tile.top, this.tileMap.tileSize);
             this.particles.spawnFloatingText(tile.left + this.tileMap.tileSize / 2, tile.top - 10, '+200', '#FFD700');
         } else if (result === 'MUSHROOM') {
+            const ItemClass = this.player.isBig ? FireFlower : Mushroom;
             this.items.push(
-                new Mushroom({
+                new ItemClass({
                     x: tile.left + 4,
                     y: tile.top - 32,
                 })
@@ -277,6 +336,11 @@ export class World {
             if (enemy.isAlive) enemy.render(ctx, this.spriteSheet);
         }
         this.player.render(ctx, this.spriteSheet);
+
+        for (const fireball of this.projectiles) {
+            if (fireball.isAlive) fireball.render(ctx, this.spriteSheet);
+        }
+
         this.particles.render(ctx);
 
         ctx.restore();

@@ -102,6 +102,10 @@ export class SoundManager {
                 });
                 break;
 
+            case 'fireball':
+                this._playTone(ctx, { type: 'sawtooth', startFreq: 720, endFreq: 220, duration: 0.09, volume: 0.14 });
+                break;
+
             case 'brickBreak':
                 this._playTone(ctx, { type: 'sawtooth', startFreq: 150, endFreq: 50, duration: 0.12, volume: 0.16 });
                 break;
