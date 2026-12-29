@@ -309,4 +309,22 @@ describe('World', () => {
 
         expect(world.projectiles).toHaveLength(0);
     });
+
+    it('pauses simulation on the Title Screen until Start/Jump is pressed', () => {
+        const world = new World({
+            levelData: simpleLevel,
+            viewportWidth: 800,
+            viewportHeight: 600,
+            showTitleScreen: true,
+        });
+
+        expect(world.gameState.isTitleScreen).toBe(true);
+        const startTime = world.gameState.timeRemaining;
+
+        world.update(mockInput, 0.5);
+        expect(world.gameState.timeRemaining).toBe(startTime);
+
+        world.update({ isActionActive: (a) => a === 'JUMP' }, 0.016);
+        expect(world.gameState.isTitleScreen).toBe(false);
+    });
 });

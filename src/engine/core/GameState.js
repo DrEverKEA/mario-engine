@@ -10,6 +10,8 @@ export class GameState {
     constructor(config = {}) {
         this.initialLives = config.lives ?? 3;
         this.timeLimit = config.timeLimit ?? 400;
+        this.showTitleScreen = config.showTitleScreen ?? false;
+        this.isTitleScreen = this.showTitleScreen;
         this.reset();
     }
 
@@ -40,6 +42,9 @@ export class GameState {
 
         /** @type {boolean} */
         this.isPaused = false;
+
+        /** @type {boolean} */
+        this.isTitleScreen = false;
     }
 
     /**
@@ -114,5 +119,9 @@ export class GameState {
         this.isGameWon = isFinalLevel;
         const timeBonus = Math.floor(this.timeRemaining) * 10;
         this.addScore(1000 + timeBonus);
+    }
+
+    startGame() {
+        this.isTitleScreen = false;
     }
 }
