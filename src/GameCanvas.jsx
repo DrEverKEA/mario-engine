@@ -25,6 +25,7 @@ export default function GameCanvas() {
       viewportWidth: canvas.width,
       viewportHeight: canvas.height,
       spriteSheet: createProceduralAtlas(),
+      showTitleScreen: true,
     });
 
     const loop = new GameLoop(

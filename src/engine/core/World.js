@@ -32,6 +32,7 @@ export class World {
         this.gameState = new GameState({
             lives: 3,
             timeLimit: config.timeLimit ?? 400,
+            showTitleScreen: config.showTitleScreen ?? false,
         });
 
         this.wasMutePressed = false;
@@ -71,6 +72,7 @@ export class World {
         ]);
 
         this.reset();
+        this.gameState.isTitleScreen = this.gameState.showTitleScreen;
     }
 
     /**
@@ -141,6 +143,16 @@ export class World {
             this.sound.toggleMute();
         }
         this.wasMutePressed = isMutePressed;
+
+        if (this.gameState.isTitleScreen) {
+            const isStartPressed = input.isActionActive('RESTART') || input.isActionActive('JUMP');
+            if (isStartPressed && !this.wasRestartPressed) {
+                this.gameState.startGame();
+                this.sound.play('powerUp');
+            }
+            this.wasRestartPressed = isStartPressed;
+            return;
+        }
 
         const isPausePressed = input.isActionActive('PAUSE');
         if (isPausePressed && !this.wasPausePressed) {
@@ -422,6 +434,24 @@ export class World {
     }
 
     _renderHUD(ctx, canvasWidth, canvasHeight) {
+        if (this.gameState.isTitleScreen) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+            ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+            ctx.fillStyle = '#FBD000';
+            ctx.font = 'bold 44px monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('SUPER MARIO ENGINE', canvasWidth / 2, canvasHeight / 2 - 40);
+
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = 'bold 20px monospace';
+            ctx.fillText('Press ENTER or SPACE to Start', canvasWidth / 2, canvasHeight / 2 + 15);
+
+            ctx.font = '15px monospace';
+            ctx.fillText('Move: Arrows/WASD  |  Jump: Space  |  Fire: F/Shift  |  Mute: M', canvasWidth / 2, canvasHeight / 2 + 60);
+            return;
+        }
+
         ctx.fillStyle = '#FFFFFF';
         ctx.font = 'bold 18px monospace';
         ctx.textAlign = 'left';
