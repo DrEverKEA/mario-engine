@@ -10,6 +10,7 @@ import { ParticleSystem } from '../renderer/ParticleSystem';
 import { FireFlower } from '../entities/FireFlower';
 import { Fireball } from '../entities/Fireball';
 import { Koopa } from '../entities/Koopa';
+import { ParallaxBackground } from '../renderer/ParallaxBackground';
 
 export class World {
     constructor(config) {
@@ -40,6 +41,34 @@ export class World {
         this.spriteSheet = config.spriteSheet ?? null;
         this.wasFirePressed = false;
         this.projectiles = [];
+
+        this.background = config.background ?? new ParallaxBackground([
+            {
+                scrollFactor: 0.2,
+                items: [
+                    { sprite: 'scenery_cloud', x: 80, y: 70, width: 80, height: 48 },
+                    { sprite: 'scenery_cloud', x: 340, y: 110, width: 96, height: 56 },
+                    { sprite: 'scenery_cloud', x: 640, y: 65, width: 80, height: 48 },
+                    { sprite: 'scenery_cloud', x: 960, y: 100, width: 104, height: 60 },
+                ],
+            },
+            {
+                scrollFactor: 1.0,
+                items: [
+                    { sprite: 'scenery_hill', x: 40, y: 424, width: 160, height: 96 },
+                    { sprite: 'scenery_hill', x: 420, y: 452, width: 112, height: 68 },
+                    { sprite: 'scenery_hill', x: 780, y: 424, width: 160, height: 96 },
+                ],
+            },
+            {
+                scrollFactor: 1.0,
+                items: [
+                    { sprite: 'scenery_bush', x: 240, y: 472, width: 80, height: 48 },
+                    { sprite: 'scenery_bush', x: 620, y: 472, width: 96, height: 48 },
+                    { sprite: 'scenery_bush', x: 1260, y: 472, width: 80, height: 48 },
+                ],
+            },
+        ]);
 
         this.reset();
     }
@@ -367,6 +396,7 @@ export class World {
 
     render(ctx, canvasWidth, canvasHeight) {
         ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+        this.background.render(ctx, this.camera.x, canvasWidth, this.spriteSheet);
 
         ctx.save();
         ctx.translate(-Math.round(this.camera.x), -Math.round(this.camera.y));
