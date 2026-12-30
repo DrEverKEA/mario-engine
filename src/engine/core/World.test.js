@@ -147,7 +147,12 @@ describe('World', () => {
     });
 
     it('triggers sound effects on stomp and level completion', () => {
-        const mockSound = { play: vi.fn(), toggleMute: vi.fn() };
+        const mockSound = {
+            play: vi.fn(),
+            toggleMute: vi.fn(),
+            startBgm: vi.fn(),
+            stopBgm: vi.fn(),
+        };
         const world = new World({
             levelData: simpleLevel,
             viewportWidth: 800,

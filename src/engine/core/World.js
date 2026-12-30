@@ -73,6 +73,7 @@ export class World {
 
         this.reset();
         this.gameState.isTitleScreen = this.gameState.showTitleScreen;
+        if (this.gameState.isTitleScreen) this.sound.stopBgm?.();
     }
 
     /**
@@ -82,6 +83,7 @@ export class World {
         this.currentLevelIndex = 0;
         this.gameState.reset();
         this._loadLevel(this.currentLevelIndex, false);
+        this.sound.startBgm?.();
     }
 
     /**
@@ -93,6 +95,7 @@ export class World {
         this.gameState.isLevelComplete = false;
         this.gameState.resetTimer();
         this._loadLevel(this.currentLevelIndex, true);
+        this.sound.startBgm?.();
     }
 
     /**
@@ -149,6 +152,7 @@ export class World {
             if (isStartPressed && !this.wasRestartPressed) {
                 this.gameState.startGame();
                 this.sound.play('powerUp');
+                this.sound.startBgm?.();
             }
             this.wasRestartPressed = isStartPressed;
             return;
@@ -158,6 +162,11 @@ export class World {
         if (isPausePressed && !this.wasPausePressed) {
             this.gameState.togglePause();
             this.sound.play('pause');
+            if (this.gameState.isPaused) {
+                this.sound.stopBgm?.();
+            } else {
+                this.sound.startBgm?.();
+            }
         }
         this.wasPausePressed = isPausePressed;
 
@@ -174,12 +183,14 @@ export class World {
         this.wasRestartPressed = isRestartPressed;
 
         if (this.gameState.isPaused || this.gameState.isGameOver || this.gameState.isLevelComplete) {
+            this.sound.stopBgm?.();
             return;
         }
 
         // Countdown timer check
         if (this.gameState.tickTimer(dt)) {
             this.gameState.loseLife();
+            if (this.gameState.isGameOver) this.sound.stopBgm?.();
             this.sound.play(this.gameState.isGameOver ? 'gameOver' : 'damage');
             if (!this.gameState.isGameOver) {
                 this.gameState.resetTimer();
@@ -218,6 +229,7 @@ export class World {
 
         if (this.player.y > this.worldHeight) {
             this.gameState.loseLife();
+            if (this.gameState.isGameOver) this.sound.stopBgm?.();
             this.sound.play(this.gameState.isGameOver ? 'gameOver' : 'damage');
             if (!this.gameState.isGameOver) {
                 this.gameState.resetTimer();
@@ -231,6 +243,7 @@ export class World {
         if (this.tileMap.isTouchingTile(this.player, TILE_IDS.FLAGPOLE)) {
             const isFinalLevel = this.currentLevelIndex >= this.levels.length - 1;
             this.gameState.completeLevel(isFinalLevel);
+            this.sound.stopBgm?.();
             this.sound.play('levelComplete');
             return;
         }
@@ -397,6 +410,7 @@ export class World {
                 this.sound.play('damage');
             } else {
                 this.gameState.loseLife();
+                if (this.gameState.isGameOver) this.sound.stopBgm?.();
                 this.sound.play(this.gameState.isGameOver ? 'gameOver' : 'damage');
                 if (!this.gameState.isGameOver) {
                     this.gameState.resetTimer();
