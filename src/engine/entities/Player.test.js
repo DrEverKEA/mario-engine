@@ -71,4 +71,20 @@ describe('Player', () => {
         player.handleInput(createMockInput([]), 0.016);
         expect(player.vy).toBe(-320);
     });
+
+    it('crouches when holding DOWN on the ground and decelerates horizontally', () => {
+        const player = new Player({ x: 50, y: 100 });
+        player.isGrounded = true;
+        player.vx = 180;
+
+        const downInput = { isActionActive: (a) => a === 'DOWN' };
+        player.handleInput(downInput, 0.05);
+
+        expect(player.isCrouching).toBe(true);
+        expect(player.vx).toBeLessThan(180);
+
+        player.isGrounded = false;
+        player.handleInput(downInput, 0.05);
+        expect(player.isCrouching).toBe(false);
+    });
 });

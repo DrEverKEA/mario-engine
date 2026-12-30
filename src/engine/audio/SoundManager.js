@@ -105,6 +105,19 @@ export class SoundManager {
                 this._playTone(ctx, { type: 'triangle', startFreq: 260, endFreq: 70, duration: 0.12, volume: 0.2 });
                 break;
 
+            case 'pipe':
+                [0, 0.12, 0.24].forEach((delay) => {
+                    this._playTone(ctx, {
+                        type: 'triangle',
+                        startFreq: 260,
+                        endFreq: 110,
+                        duration: 0.1,
+                        volume: 0.2,
+                        delay,
+                    });
+                });
+                break;
+
             case 'powerUp':
                 [523, 659, 784, 1046].forEach((freq, i) => {
                     this._playTone(ctx, { type: 'square', startFreq: freq, duration: 0.08, delay: i * 0.07 });
