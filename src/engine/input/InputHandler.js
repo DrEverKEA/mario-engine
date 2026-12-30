@@ -23,6 +23,9 @@ export class InputHandler {
         // Bind listeners to the browser window
         window.addEventListener('keydown', this._handleKeyDown);
         window.addEventListener('keyup', this._handleKeyUp);
+
+        /** @type {Set<string>} Actions currently held via on-screen touch controls */
+        this.virtualActions = new Set();
     }
 
     /**
@@ -62,6 +65,7 @@ export class InputHandler {
     isActionActive(action) {
         const mappedKeys = this.keyMap[action];
         if (!mappedKeys) return false;
+        if (this.virtualActions.has(action)) return true;
         return mappedKeys.some((code) => this.activeKeys.has(code));
     }
 
@@ -71,5 +75,23 @@ export class InputHandler {
     destroy() {
         window.removeEventListener('keydown', this._handleKeyDown);
         window.removeEventListener('keyup', this._handleKeyUp);
+    }
+
+    /**
+     * Sets or releases a virtual input action (e.g., from on-screen touch controls).
+     *
+     * @param {string} action - Action name ('LEFT', 'RIGHT', 'JUMP', 'FIRE', etc.)
+     * @param {boolean} isActive
+     */
+    setVirtualAction(action, isActive) {
+        if (isActive) {
+            this.virtualActions.add(action);
+        } else {
+            this.virtualActions.delete(action);
+        }
+    }
+
+    clearVirtualActions() {
+        this.virtualActions.clear();
     }
 }

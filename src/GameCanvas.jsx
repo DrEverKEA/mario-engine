@@ -6,6 +6,7 @@ import level1Data from "./games/smb1/levels/level1-1.json";
 import level2Data from "./games/smb1/levels/level1-2.json";
 import level3Data from "./games/smb1/levels/level1-3.json";
 import { createProceduralAtlas } from "./games/smb1/sprites/createProceduralAtlas";
+import { TouchControls } from "./TouchControls";
 
 /**
  * React bridge component that mounts the HTML5 Canvas and initializes
@@ -15,12 +16,14 @@ import { createProceduralAtlas } from "./games/smb1/sprites/createProceduralAtla
  */
 export default function GameCanvas() {
   const canvasRef = useRef(null);
+  const inputRef = useRef(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas.getContext("2d");
 
     const input = new InputHandler();
+    inputRef.current = input;
     const world = new World({
       levels: [level1Data, level2Data, level3Data],
       viewportWidth: canvas.width,
@@ -39,22 +42,35 @@ export default function GameCanvas() {
       world.sound.stopBgm();
       loop.stop();
       input.destroy();
+      inputRef.current = null;
     };
   }, []);
 
+  const handleTouchAction = (action, isActive) => {
+    inputRef.current?.setVirtualAction(action, isActive);
+  };
+
   return (
-    <canvas
-      ref={canvasRef}
-      width={800}
-      height={600}
+    <div
       style={{
-        backgroundColor: "#5C94FC",
-        display: "block",
-        maxWidth: "100%",
-        maxHeight: "100%",
-        objectFit: "contain",
-        imageRendering: "pixelated",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        width: "100%",
       }}
-    />
+    >
+      <canvas
+        ref={canvasRef}
+        width={800}
+        height={600}
+        style={{
+          width: "100%",
+          maxWidth: "800px",
+          height: "auto",
+          display: "block",
+        }}
+      />
+      <TouchControls onAction={handleTouchAction} />
+    </div>
   );
 }
