@@ -355,4 +355,36 @@ describe('World', () => {
         expect(world.gameState.lives).toBe(3);
         expect(world.gameState.score).toBe(100);
     });
+
+    it('loads per-level theme skyColor and scenery layers from level JSON', () => {
+        const undergroundLevel = {
+            ...simpleLevel,
+            theme: { name: 'underground', skyColor: '#000000' },
+            scenery: [],
+        };
+        const overworldLevel = {
+            ...simpleLevel,
+            theme: { name: 'overworld', skyColor: '#5C94FC' },
+            scenery: [
+                {
+                    scrollFactor: 0.2,
+                    items: [{ sprite: 'scenery_cloud', x: 100, y: 50, width: 80, height: 48 }],
+                },
+            ],
+        };
+
+        const world = new World({
+            levels: [overworldLevel, undergroundLevel],
+            viewportWidth: 800,
+            viewportHeight: 600,
+        });
+
+        expect(world.backgroundColor).toBe('#5C94FC');
+        expect(world.background.layers).toHaveLength(1);
+
+        world.nextLevel();
+
+        expect(world.backgroundColor).toBe('#000000');
+        expect(world.background.layers).toHaveLength(0);
+    });
 });
