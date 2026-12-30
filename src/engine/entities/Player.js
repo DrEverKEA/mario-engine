@@ -38,6 +38,9 @@ export class Player extends Entity {
         /** @type {boolean} */
         this.hasFire = false;
 
+        /** @type {number} Remaining Starman invincibility time in seconds */
+        this.starTimer = 0;
+
     }
 
     /** @returns {boolean} */
@@ -99,6 +102,15 @@ export class Player extends Entity {
         this.vy = 0;
         this.invulnerabilityTimer = 0;
         this.hasFire = false;
+        this.starTimer = 0;
+    }
+
+    get isStarPowered() {
+        return this.starTimer > 0;
+    }
+
+    grantStar(duration = 10) {
+        this.starTimer = duration;
     }
 
     /**
@@ -109,6 +121,10 @@ export class Player extends Entity {
     updateTimers(dt) {
         if (this.invulnerabilityTimer > 0) {
             this.invulnerabilityTimer = Math.max(0, this.invulnerabilityTimer - dt);
+        }
+
+        if (this.starTimer > 0) {
+            this.starTimer = Math.max(0, this.starTimer - dt);
         }
     }
 
@@ -176,10 +192,20 @@ export class Player extends Entity {
             } else if (Math.abs(this.vx) > 10) {
                 frame = this.walkAnim.getCurrentFrame();
             }
+
+            if (this.isStarPowered) {
+                const colors = ['#FF3B30', '#FFCC00', '#34C759', '#00C7BE'];
+                ctx.save();
+                ctx.shadowColor = colors[Math.floor(this.starTimer * 16) % colors.length];
+                ctx.shadowBlur = 16;
+                spriteSheet.draw(frame, ctx, this.x, this.y, this.width, this.height, this.facingLeft);
+                ctx.restore();
+                return;
+            }
+
             spriteSheet.draw(frame, ctx, this.x, this.y, this.width, this.height, this.facingLeft);
             return;
         }
-
         super.render(ctx);
     }
 }

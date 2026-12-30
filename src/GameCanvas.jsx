@@ -4,6 +4,7 @@ import { InputHandler } from "./engine/input/InputHandler";
 import { World } from "./engine/core/World";
 import level1Data from "./games/smb1/levels/level1-1.json";
 import level2Data from "./games/smb1/levels/level1-2.json";
+import level3Data from "./games/smb1/levels/level1-3.json";
 import { createProceduralAtlas } from "./games/smb1/sprites/createProceduralAtlas";
 
 /**
@@ -21,7 +22,7 @@ export default function GameCanvas() {
 
     const input = new InputHandler();
     const world = new World({
-      levels: [level1Data, level2Data],
+      levels: [level1Data, level2Data, level3Data],
       viewportWidth: canvas.width,
       viewportHeight: canvas.height,
       spriteSheet: createProceduralAtlas(),

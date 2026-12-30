@@ -11,6 +11,7 @@ import { FireFlower } from '../entities/FireFlower';
 import { Fireball } from '../entities/Fireball';
 import { Koopa } from '../entities/Koopa';
 import { ParallaxBackground } from '../renderer/ParallaxBackground';
+import { Starman } from '../entities/Starman';
 
 export class World {
     constructor(config) {
@@ -255,12 +256,16 @@ export class World {
             this.physics.applyPhysics(item, dt, this.tileMap, ({ side }) => {
                 if (side === 'left' || side === 'right') {
                     item.reverseDirection();
+                } else if (side === 'top' && typeof item.bounce === 'function') {
+                    item.bounce();
                 }
             });
 
             if (this.physics.checkAABBOverlap(this.player, item)) {
                 item.collect();
-                if (item.type === 'fireFlower') {
+                if (item.type === 'starman') {
+                    this.player.grantStar(10);
+                } else if (item.type === 'fireFlower') {
                     this.player.grantFire();
                 } else {
                     this.player.grow();
@@ -350,6 +355,14 @@ export class World {
                 })
             );
             this.sound.play('powerUp');
+        } else if (result === 'STAR') {
+            this.items.push(
+                new Starman({
+                    x: tile.left + 6,
+                    y: tile.top - 30,
+                })
+            );
+            this.sound.play('powerUp');
         } else if (result === 'BRICK_SHATTERED') {
             this.gameState.addScore(50);
             this.sound.play('brickBreak');
@@ -371,6 +384,13 @@ export class World {
     }
 
     _handlePlayerEnemyCollision(enemy, dt) {
+        if (this.player.isStarPowered) {
+            enemy.defeat();
+            this.gameState.addScore(100);
+            this.particles.spawnFloatingText(enemy.x + enemy.width / 2, enemy.y, '+100', '#FFD700');
+            this.sound.play('stomp');
+            return;
+        }
         // 1. Touching a stationary shell from any angle kicks it
         if (enemy.state === 'shell_idle') {
             const playerCenter = this.player.x + this.player.width / 2;
