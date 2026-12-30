@@ -9,6 +9,15 @@ export class SoundManager {
 
         /** @type {boolean} */
         this.isMuted = false;
+
+        /** @type {boolean} */
+        this.isBgmPlaying = false;
+
+        /** @type {ReturnType<typeof setInterval> | null} */
+        this._bgmTimer = null;
+
+        /** @type {number} */
+        this._bgmStep = 0;
     }
 
     /**
@@ -134,5 +143,66 @@ export class SoundManager {
             default:
                 break;
         }
+    }
+
+    /**
+     * Starts the looping 8-bit chiptune background music.
+     * Safe to call multiple times (no-ops if already playing).
+     */
+    startBgm() {
+        if (this.isBgmPlaying) return;
+        this.isBgmPlaying = true;
+        this._bgmStep = 0;
+
+        // In headless environments (e.g., Vitest/Node), skip scheduling timers
+        if (!globalThis.AudioContext && !globalThis.webkitAudioContext) return;
+
+        this._playBgmStep();
+        this._bgmTimer = setInterval(() => this._playBgmStep(), 160);
+    }
+
+    /**
+     * Stops the background music and clears the sequencer interval.
+     */
+    stopBgm() {
+        this.isBgmPlaying = false;
+        if (this._bgmTimer !== null) {
+            clearInterval(this._bgmTimer);
+            this._bgmTimer = null;
+        }
+    }
+
+    /**
+     * Plays one 16th-note step of the 2-channel chiptune loop (lead + bass).
+     * @private
+     */
+    _playBgmStep() {
+        if (!this.isBgmPlaying || this.isMuted) return;
+
+        const ctx = this._getContext();
+        if (!ctx) return;
+
+        // Original 16-step upbeat platformer loop (Hz, 0 = rest)
+        const leadNotes = [
+            523, 659, 784, 0, 659, 784, 1046, 0,
+            880, 784, 659, 523, 587, 659, 523, 0,
+        ];
+        const bassNotes = [
+            131, 0, 196, 0, 131, 0, 196, 0,
+            175, 0, 131, 0, 147, 0, 196, 0,
+        ];
+
+        const step = this._bgmStep % leadNotes.length;
+        const lead = leadNotes[step];
+        const bass = bassNotes[step];
+
+        if (lead > 0) {
+            this._playTone(ctx, { type: 'square', startFreq: lead, duration: 0.13, volume: 0.045 });
+        }
+        if (bass > 0) {
+            this._playTone(ctx, { type: 'triangle', startFreq: bass, duration: 0.14, volume: 0.08 });
+        }
+
+        this._bgmStep = (this._bgmStep + 1) % leadNotes.length;
     }
 }

@@ -35,6 +35,7 @@ export default function GameCanvas() {
     loop.start();
 
     return () => {
+      world.sound.stopBgm();
       loop.stop();
       input.destroy();
     };

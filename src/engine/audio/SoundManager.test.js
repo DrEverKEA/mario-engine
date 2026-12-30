@@ -19,4 +19,16 @@ describe('SoundManager', () => {
         expect(() => sound.play('coin')).not.toThrow();
         expect(() => sound.play('levelComplete')).not.toThrow();
     });
+
+    it('tracks BGM playing state cleanly with startBgm and stopBgm', () => {
+        const sound = new SoundManager();
+
+        expect(sound.isBgmPlaying).toBe(false);
+
+        sound.startBgm();
+        expect(sound.isBgmPlaying).toBe(true);
+
+        sound.stopBgm();
+        expect(sound.isBgmPlaying).toBe(false);
+    });
 });
