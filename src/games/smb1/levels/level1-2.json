@@ -1,6 +1,11 @@
 {
   "name": "SMB1 - World 1-2",
   "tileSize": 40,
+  "theme": {
+    "name": "underground",
+    "skyColor": "#000000"
+  },
+  "scenery": [],
   "enemySpawns": [
     { "x": 380, "y": 476, "type": "koopa" },
     { "x": 760, "y": 480 },

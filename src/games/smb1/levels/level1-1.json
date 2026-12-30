@@ -1,6 +1,40 @@
 {
   "name": "SMB1 - World 1-1",
   "tileSize": 40,
+  "theme": {
+    "name": "overworld",
+    "skyColor": "#5C94FC"
+  },
+  "scenery": [
+    {
+      "scrollFactor": 0.2,
+      "items": [
+        { "sprite": "scenery_cloud", "x": 80, "y": 70, "width": 80, "height": 48 },
+        { "sprite": "scenery_cloud", "x": 340, "y": 110, "width": 96, "height": 56 },
+        { "sprite": "scenery_cloud", "x": 640, "y": 65, "width": 80, "height": 48 },
+        { "sprite": "scenery_cloud", "x": 960, "y": 100, "width": 104, "height": 60 }
+      ]
+    },
+    {
+      "scrollFactor": 1.0,
+      "items": [
+        { "sprite": "scenery_hill", "x": 40, "y": 424, "width": 160, "height": 96 },
+        { "sprite": "scenery_hill", "x": 420, "y": 452, "width": 112, "height": 68 },
+        { "sprite": "scenery_hill", "x": 780, "y": 424, "width": 160, "height": 96 },
+        { "sprite": "scenery_hill", "x": 1400, "y": 424, "width": 160, "height": 96 },
+        { "sprite": "scenery_hill", "x": 1960, "y": 452, "width": 112, "height": 68 }
+      ]
+    },
+    {
+      "scrollFactor": 1.0,
+      "items": [
+        { "sprite": "scenery_bush", "x": 240, "y": 472, "width": 80, "height": 48 },
+        { "sprite": "scenery_bush", "x": 620, "y": 472, "width": 96, "height": 48 },
+        { "sprite": "scenery_bush", "x": 1260, "y": 472, "width": 80, "height": 48 },
+        { "sprite": "scenery_bush", "x": 1880, "y": 472, "width": 80, "height": 48 }
+      ]
+    }
+  ],
   "enemySpawns": [
     { "x": 420, "y": 480 },
     { "x": 820, "y": 480 },
