@@ -11,6 +11,7 @@ export const TILE_IDS = {
     MUSHROOM_BLOCK: 6,
     FLAGPOLE: 7,
     STAR_BLOCK: 8,
+    CHECKPOINT: 9,
 };
 
 /**
@@ -26,6 +27,7 @@ const TILE_COLORS = {
     [TILE_IDS.MUSHROOM_BLOCK]: '#F4B400',
     [TILE_IDS.FLAGPOLE]: '#E8F5E9',
     [TILE_IDS.STAR_BLOCK]: '#F4B400',
+    [TILE_IDS.CHECKPOINT]: '#00E676',
 };
 
 const TILE_SPRITES = {
@@ -65,7 +67,11 @@ export class TileMap {
      */
     isSolid(col, row) {
         const tileId = this.getTile(col, row);
-        return tileId !== TILE_IDS.EMPTY && tileId !== TILE_IDS.FLAGPOLE;
+        return (
+            tileId !== TILE_IDS.EMPTY &&
+            tileId !== TILE_IDS.FLAGPOLE &&
+            tileId !== TILE_IDS.CHECKPOINT
+        );
     }
 
     /**
@@ -170,6 +176,14 @@ export class TileMap {
                     // Draw a thin centered flagpole
                     ctx.fillStyle = TILE_COLORS[tileId];
                     ctx.fillRect(x + this.tileSize * 0.4, y, this.tileSize * 0.2, this.tileSize);
+                    continue;
+                }
+
+                if (tileId === TILE_IDS.CHECKPOINT) {
+                    ctx.fillStyle = '#CFD8DC';
+                    ctx.fillRect(x + this.tileSize * 0.45, y, this.tileSize * 0.12, this.tileSize);
+                    ctx.fillStyle = TILE_COLORS[tileId];
+                    ctx.fillRect(x + this.tileSize * 0.57, y + 4, this.tileSize * 0.38, this.tileSize * 0.35);
                     continue;
                 }
 
