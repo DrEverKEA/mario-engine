@@ -442,4 +442,45 @@ describe('World', () => {
 
         expect(world.player.x).toBe(120);
     });
+
+    it('warps the player when pressing DOWN on a configured pipe and ignores unconfigured pipes', () => {
+        const pipeLevel = {
+            tileSize: 40,
+            grid: [
+                [0, 0, 0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0],
+                [0, 4, 4, 0, 4, 4, 0, 0],
+                [1, 1, 1, 1, 1, 1, 1, 1],
+            ],
+            pipes: [
+                { col: 1, row: 2, widthCols: 2, destination: { x: 240, y: 40 } },
+            ],
+        };
+
+        const world = new World({
+            levelData: pipeLevel,
+            viewportWidth: 800,
+            viewportHeight: 600,
+            spawnPoint: { x: 56, y: 48 }, // Standing on top of col 1-2 pipe (y = 80)
+            enemySpawns: [],
+        });
+
+        const pressDown = { isActionActive: (a) => a === 'DOWN' };
+        world.update(pressDown, 0.016);
+        expect(world.pipeTransition).not.toBeNull();
+
+        for (let i = 0; i < 12; i++) {
+            world.update(mockInput, 0.05);
+        }
+
+        expect(world.pipeTransition).toBeNull();
+        expect(world.player.x).toBe(240);
+
+        // Stand on the decorative pipe (col 4-5) and verify DOWN does not warp
+        world.player.x = 176;
+        world.player.y = 48;
+        world.player.isGrounded = true;
+        world.update(pressDown, 0.016);
+        expect(world.pipeTransition).toBeNull();
+    });
 });

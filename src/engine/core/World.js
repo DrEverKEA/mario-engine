@@ -96,6 +96,10 @@ export class World {
         this.checkpointReached = false;
         this.platforms = (levelData.movingPlatforms ?? []).map((p) => new MovingPlatform(p));
 
+        this.pipes = levelData.pipes ?? [];
+        this.castle = levelData.castle ?? null;
+        this.pipeTransition = null;
+
         if (wasFire) {
             this.player.grantFire();
         } else if (wasBig) {
@@ -170,6 +174,29 @@ export class World {
             return;
         }
 
+        if (this.pipeTransition) {
+            this.pipeTransition.timer += dt;
+            this.player.y += 90 * dt;
+            this.particles.update(dt);
+
+            if (this.pipeTransition.timer >= this.pipeTransition.duration) {
+                const { targetLevelIndex, targetX, targetY } = this.pipeTransition;
+                this.pipeTransition = null;
+
+                if (targetLevelIndex !== this.currentLevelIndex) {
+                    this._loadLevel(targetLevelIndex, true);
+                }
+
+                this.player.x = targetX;
+                this.player.y = targetY;
+                this.player.vx = 0;
+                this.player.vy = 0;
+                this.player.isCrouching = false;
+                this.camera.follow(this.player);
+            }
+            return;
+        }
+
         // Countdown timer check
         if (this.gameState.tickTimer(dt)) {
             this.gameState.loseLife();
@@ -177,7 +204,7 @@ export class World {
             this.sound.play(this.gameState.isGameOver ? 'gameOver' : 'damage');
             if (!this.gameState.isGameOver) {
                 this.gameState.resetTimer();
-                this.player.respawn(this.activeSpawnPoint.x, this.activeSpawnPoint.y);;
+                this.player.respawn(this.activeSpawnPoint.x, this.activeSpawnPoint.y);
                 this.particles.clear();
                 this.camera.follow(this.player);
             }
@@ -230,13 +257,29 @@ export class World {
             }
         }
 
+        const activePipe = this._getStandingWarpPipe();
+        if (activePipe && input.isActionActive('DOWN')) {
+            this.pipeTransition = {
+                timer: 0,
+                duration: 0.45,
+                targetLevelIndex: activePipe.targetLevelIndex ?? this.currentLevelIndex,
+                targetX: activePipe.destination.x,
+                targetY: activePipe.destination.y,
+            };
+            this.player.vx = 0;
+            this.player.vy = 0;
+            this.player.isCrouching = true;
+            this.sound.play('pipe');
+            return;
+        }
+
         if (this.player.y > this.worldHeight) {
             this.gameState.loseLife();
             if (this.gameState.isGameOver) this.sound.stopBgm?.();
             this.sound.play(this.gameState.isGameOver ? 'gameOver' : 'damage');
             if (!this.gameState.isGameOver) {
                 this.gameState.resetTimer();
-                this.player.respawn(this.activeSpawnPoint.x, this.activeSpawnPoint.y);;
+                this.player.respawn(this.activeSpawnPoint.x, this.activeSpawnPoint.y);
                 this.particles.clear();
                 this.camera.follow(this.player);
             }
@@ -276,26 +319,6 @@ export class World {
                 }
             });
 
-            for (const platform of this.platforms) {
-                platform.update(dt);
-
-                const prevBottom = this.player.y + this.player.height - this.player.vy * dt;
-                const overlapsX =
-                    this.player.x + this.player.width > platform.x &&
-                    this.player.x < platform.x + platform.width;
-                const landingOnTop =
-                    this.player.vy >= 0 &&
-                    prevBottom <= platform.y + 8 &&
-                    this.player.y + this.player.height >= platform.y;
-
-                if (overlapsX && landingOnTop) {
-                    this.player.y = platform.y - this.player.height;
-                    this.player.vy = 0;
-                    this.player.isGrounded = true;
-                    this.player.x += platform.dx;
-                }
-            }
-
             if (this.physics.checkAABBOverlap(this.player, item)) {
                 item.collect();
                 if (item.type === 'starman') {
@@ -320,26 +343,6 @@ export class World {
                     enemy.reverseDirection();
                 }
             });
-
-            for (const platform of this.platforms) {
-                platform.update(dt);
-
-                const prevBottom = this.player.y + this.player.height - this.player.vy * dt;
-                const overlapsX =
-                    this.player.x + this.player.width > platform.x &&
-                    this.player.x < platform.x + platform.width;
-                const landingOnTop =
-                    this.player.vy >= 0 &&
-                    prevBottom <= platform.y + 8 &&
-                    this.player.y + this.player.height >= platform.y;
-
-                if (overlapsX && landingOnTop) {
-                    this.player.y = platform.y - this.player.height;
-                    this.player.vy = 0;
-                    this.player.isGrounded = true;
-                    this.player.x += platform.dx;
-                }
-            }
 
             if (this.physics.checkAABBOverlap(this.player, enemy)) {
                 this._handlePlayerEnemyCollision(enemy, dt);
@@ -372,24 +375,20 @@ export class World {
                 }
             });
 
-            for (const platform of this.platforms) {
-                platform.update(dt);
-
-                const prevBottom = this.player.y + this.player.height - this.player.vy * dt;
-                const overlapsX =
-                    this.player.x + this.player.width > platform.x &&
-                    this.player.x < platform.x + platform.width;
-                const landingOnTop =
-                    this.player.vy >= 0 &&
-                    prevBottom <= platform.y + 8 &&
-                    this.player.y + this.player.height >= platform.y;
-
-                if (overlapsX && landingOnTop) {
-                    this.player.y = platform.y - this.player.height;
-                    this.player.vy = 0;
-                    this.player.isGrounded = true;
-                    this.player.x += platform.dx;
-                }
+            const activePipe = this._getStandingWarpPipe();
+            if (activePipe && input.isActionActive('DOWN')) {
+                this.pipeTransition = {
+                    timer: 0,
+                    duration: 0.45,
+                    targetLevelIndex: activePipe.targetLevelIndex ?? this.currentLevelIndex,
+                    targetX: activePipe.destination.x,
+                    targetY: activePipe.destination.y,
+                };
+                this.player.vx = 0;
+                this.player.vy = 0;
+                this.player.isCrouching = true;
+                this.sound.play('pipe');
+                return;
             }
 
             if (fireball.y > this.worldHeight) {
@@ -509,7 +508,7 @@ export class World {
                 this.sound.play(this.gameState.isGameOver ? 'gameOver' : 'damage');
                 if (!this.gameState.isGameOver) {
                     this.gameState.resetTimer();
-                    this.player.respawn(this.activeSpawnPoint.x, this.activeSpawnPoint.y);;
+                    this.player.respawn(this.activeSpawnPoint.x, this.activeSpawnPoint.y);
                 }
             }
         }
@@ -524,6 +523,13 @@ export class World {
         ctx.save();
         ctx.translate(-Math.round(this.camera.x), -Math.round(this.camera.y));
 
+        this._renderCastle(ctx);
+
+        // Draw player behind tiles while sinking into a pipe
+        if (this.pipeTransition) {
+            this.player.render(ctx, this.spriteSheet);
+        }
+
         this.tileMap.render(ctx, this.spriteSheet);
 
         for (const platform of this.platforms) {
@@ -536,7 +542,20 @@ export class World {
         for (const enemy of this.enemies) {
             if (enemy.isAlive) enemy.render(ctx, this.spriteSheet);
         }
-        this.player.render(ctx, this.spriteSheet);
+
+        if (!this.pipeTransition) {
+            this.player.render(ctx, this.spriteSheet);
+
+            const standingPipe = this._getStandingWarpPipe();
+            if (standingPipe) {
+                const px = (standingPipe.col + (standingPipe.widthCols ?? 2) / 2) * this.tileMap.tileSize;
+                const py = standingPipe.row * this.tileMap.tileSize - 48 + Math.sin(Date.now() / 150) * 4;
+                ctx.fillStyle = '#FBD000';
+                ctx.font = 'bold 16px monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText('▼', px, py);
+            }
+        }
 
         for (const fireball of this.projectiles) {
             if (fireball.isAlive) fireball.render(ctx, this.spriteSheet);
@@ -603,5 +622,94 @@ export class World {
                     : 'Press ENTER or R to Play Again';
             ctx.fillText(subtitle, canvasWidth / 2, canvasHeight / 2 + 35);
         }
+    }
+
+    /**
+     * Returns the warp pipe config if the player is grounded on top of its rim, otherwise null.
+     * @private
+     */
+    _getStandingWarpPipe() {
+        if (!this.player.isGrounded || !this.pipes.length) return null;
+
+        const tileSize = this.tileMap.tileSize;
+        const playerCenterX = this.player.x + this.player.width / 2;
+        const playerBottom = this.player.y + this.player.height;
+
+        return (
+            this.pipes.find((pipe) => {
+                const left = pipe.col * tileSize;
+                const right = (pipe.col + (pipe.widthCols ?? 2)) * tileSize;
+                const top = pipe.row * tileSize;
+                return playerCenterX >= left && playerCenterX <= right && Math.abs(playerBottom - top) <= 4;
+            }) ?? null
+        );
+    }
+
+    /**
+     * Renders a large retro castle landmark at the level's configured castle coordinates.
+     * @param {CanvasRenderingContext2D} ctx
+     * @private
+     */
+    _renderCastle(ctx) {
+        if (!this.castle) return;
+
+        const tileSize = this.tileMap.tileSize;
+        const x = this.castle.col * tileSize;
+        const groundY = this.castle.groundRow * tileSize;
+
+        const baseW = 280;
+        const baseH = 140;
+        const baseY = groundY - baseH;
+        const keepW = 160;
+        const keepH = 120;
+        const keepX = x + (baseW - keepW) / 2;
+        const keepY = baseY - keepH;
+
+        // Stone walls
+        ctx.fillStyle = '#9E9E9E';
+        ctx.fillRect(x, baseY, baseW, baseH);
+        ctx.fillRect(keepX, keepY, keepW, keepH);
+
+        // Battlements (crenellations)
+        for (let i = 0; i < 7; i++) {
+            ctx.fillRect(x + 8 + i * 40, baseY - 22, 24, 22);
+        }
+        for (let i = 0; i < 4; i++) {
+            ctx.fillRect(keepX + 8 + i * 40, keepY - 22, 24, 22);
+        }
+
+        // Stone mortar lines
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)';
+        ctx.lineWidth = 2;
+        for (let y = keepY + 20; y < groundY; y += 20) {
+            const left = y < baseY ? keepX : x;
+            const width = y < baseY ? keepW : baseW;
+            ctx.beginPath();
+            ctx.moveTo(left, y);
+            ctx.lineTo(left + width, y);
+            ctx.stroke();
+        }
+
+        // Arched main entrance
+        ctx.fillStyle = '#111111';
+        ctx.fillRect(x + 112, groundY - 56, 56, 56);
+        ctx.beginPath();
+        ctx.arc(x + 140, groundY - 56, 28, Math.PI, 0);
+        ctx.fill();
+
+        // Barred keep windows
+        ctx.fillRect(keepX + 28, keepY + 35, 20, 34);
+        ctx.fillRect(keepX + 112, keepY + 35, 20, 34);
+
+        // Roof spire and red flag
+        const poleX = x + baseW / 2 - 2;
+        ctx.fillStyle = '#CFD8DC';
+        ctx.fillRect(poleX, keepY - 72, 4, 50);
+        ctx.fillStyle = '#FBD000';
+        ctx.beginPath();
+        ctx.arc(poleX + 2, keepY - 74, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#E53935';
+        ctx.fillRect(poleX + 4, keepY - 68, 28, 18);
     }
 }

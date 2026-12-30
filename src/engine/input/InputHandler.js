@@ -13,6 +13,7 @@ export class InputHandler {
         this.keyMap = {
             LEFT: ['ArrowLeft', 'KeyA'],
             RIGHT: ['ArrowRight', 'KeyD'],
+            DOWN: ['ArrowDown', 'KeyS'],
             JUMP: ['Space', 'ArrowUp', 'KeyW'],
             PAUSE: ['KeyP', 'Escape'],
             RESTART: ['KeyR', 'Enter'],

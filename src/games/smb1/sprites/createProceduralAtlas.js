@@ -17,6 +17,7 @@ const PALETTE = {
     M: '#8B3325',    // Brick Mortar / Dark
     T: '#D9A066',    // Tan / Goomba Feet / Ground Highlight
     X: '#8C7B75',    // Used Block Grey
+    Y: '#FBD000',    // Used when in Star mode
 };
 
 const SPRITE_GRIDS = {
@@ -91,6 +92,24 @@ const SPRITE_GRIDS = {
         '.BBBB.....BBBB..',
         '................',
         '................',
+    ],
+    mario_crouch: [
+        '................',
+        '................',
+        '................',
+        '................',
+        '.....RRRRR......',
+        '....RRRRRRRRR...',
+        '....BBBPPKP.....',
+        '...BPBPPPKPP....',
+        '...BPBBPPPKPPP..',
+        '...BBPPPPKKKK...',
+        '...RRPPPPPPP....',
+        '..RRRRUSURRR....',
+        '..PPRUUUUURPP...',
+        '...UUUUUUUUU....',
+        '..BBBB...BBBB...',
+        '.BBBBB...BBBBB..',
     ],
     goomba_walk_1: [
         '......BBBB......',

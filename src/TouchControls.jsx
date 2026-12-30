@@ -79,6 +79,18 @@ export function TouchControls({ onAction }) {
             fontSize: "24px",
           }}
         />
+        <ActionButton
+          label="▼"
+          action="DOWN"
+          onAction={onAction}
+          style={{
+            width: "64px",
+            height: "64px",
+            borderRadius: "12px",
+            background: "#333",
+            fontSize: "24px",
+          }}
+        />
       </div>
 
       {/* Center: Utility */}

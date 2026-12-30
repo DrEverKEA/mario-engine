@@ -41,6 +41,9 @@ export class Player extends Entity {
         /** @type {number} Remaining Starman invincibility time in seconds */
         this.starTimer = 0;
 
+        /** @type {boolean} True when holding DOWN while grounded */
+        this.isCrouching = false;
+
     }
 
     /** @returns {boolean} */
@@ -103,6 +106,7 @@ export class Player extends Entity {
         this.invulnerabilityTimer = 0;
         this.hasFire = false;
         this.starTimer = 0;
+        this.isCrouching = false;
     }
 
     get isStarPowered() {
@@ -135,13 +139,15 @@ export class Player extends Entity {
      * @param {number} dt - Delta time in seconds.
      */
     handleInput(input, dt) {
+        this.isCrouching = input.isActionActive('DOWN') && this.isGrounded;
+
         const moveRight = input.isActionActive('RIGHT');
         const moveLeft = input.isActionActive('LEFT');
 
-        if (moveRight && !moveLeft) {
+        if (!this.isCrouching && moveRight && !moveLeft) {
             this.vx = Math.min(this.vx + this.acceleration * dt, this.maxSpeed);
             this.facingLeft = false;
-        } else if (moveLeft && !moveRight) {
+        } else if (!this.isCrouching && moveLeft && !moveRight) {
             this.vx = Math.max(this.vx - this.acceleration * dt, -this.maxSpeed);
             this.facingLeft = true;
         } else {
@@ -152,7 +158,7 @@ export class Player extends Entity {
             }
         }
 
-        if (this.isGrounded && Math.abs(this.vx) > 10) {
+        if (this.isGrounded && !this.isCrouching && Math.abs(this.vx) > 10) {
             this.walkAnim.update(dt);
         } else {
             this.walkAnim.reset();
@@ -189,8 +195,22 @@ export class Player extends Entity {
             let frame = 'mario_idle';
             if (!this.isGrounded) {
                 frame = 'mario_jump';
-            } else if (Math.abs(this.vx) > 10) {
+            } else if (this.isCrouching && spriteSheet.has?.('mario_crouch')) {
+                frame = 'mario_crouch';
+            } else if (!this.isCrouching && Math.abs(this.vx) > 10) {
                 frame = this.walkAnim.getCurrentFrame();
+            }
+
+            // Squash fallback keeps feet anchored when no dedicated mario_crouch sprite exists
+            let drawX = this.x;
+            let drawY = this.y;
+            let drawW = this.width;
+            let drawH = this.height;
+            if (this.isCrouching && frame !== 'mario_crouch') {
+                drawH = Math.round(this.height * 0.72);
+                drawW = Math.round(this.width * 1.12);
+                drawX = this.x - (drawW - this.width) / 2;
+                drawY = this.y + (this.height - drawH);
             }
 
             if (this.isStarPowered) {
@@ -198,12 +218,12 @@ export class Player extends Entity {
                 ctx.save();
                 ctx.shadowColor = colors[Math.floor(this.starTimer * 16) % colors.length];
                 ctx.shadowBlur = 16;
-                spriteSheet.draw(frame, ctx, this.x, this.y, this.width, this.height, this.facingLeft);
+                spriteSheet.draw(frame, ctx, drawX, drawY, drawW, drawH, this.facingLeft);
                 ctx.restore();
                 return;
             }
 
-            spriteSheet.draw(frame, ctx, this.x, this.y, this.width, this.height, this.facingLeft);
+            spriteSheet.draw(frame, ctx, drawX, drawY, drawW, drawH, this.facingLeft);
             return;
         }
         super.render(ctx);
