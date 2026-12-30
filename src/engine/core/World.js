@@ -12,6 +12,7 @@ import { Fireball } from '../entities/Fireball';
 import { Koopa } from '../entities/Koopa';
 import { ParallaxBackground } from '../renderer/ParallaxBackground';
 import { Starman } from '../entities/Starman';
+import { MovingPlatform } from '../entities/MovingPlatform';
 
 export class World {
     constructor(config) {
@@ -90,6 +91,10 @@ export class World {
 
         this.tileMap = new TileMap(levelData);
         this.player = new Player({ x: this.spawnPoint.x, y: this.spawnPoint.y });
+
+        this.activeSpawnPoint = { ...this.spawnPoint };
+        this.checkpointReached = false;
+        this.platforms = (levelData.movingPlatforms ?? []).map((p) => new MovingPlatform(p));
 
         if (wasFire) {
             this.player.grantFire();
@@ -172,7 +177,7 @@ export class World {
             this.sound.play(this.gameState.isGameOver ? 'gameOver' : 'damage');
             if (!this.gameState.isGameOver) {
                 this.gameState.resetTimer();
-                this.player.respawn(this.spawnPoint.x, this.spawnPoint.y);
+                this.player.respawn(this.activeSpawnPoint.x, this.activeSpawnPoint.y);;
                 this.particles.clear();
                 this.camera.follow(this.player);
             }
@@ -205,17 +210,50 @@ export class World {
             }
         });
 
+        for (const platform of this.platforms) {
+            platform.update(dt);
+
+            const prevBottom = this.player.y + this.player.height - this.player.vy * dt;
+            const overlapsX =
+                this.player.x + this.player.width > platform.x &&
+                this.player.x < platform.x + platform.width;
+            const landingOnTop =
+                this.player.vy >= 0 &&
+                prevBottom <= platform.y + 8 &&
+                this.player.y + this.player.height >= platform.y;
+
+            if (overlapsX && landingOnTop) {
+                this.player.y = platform.y - this.player.height;
+                this.player.vy = 0;
+                this.player.isGrounded = true;
+                this.player.x += platform.dx;
+            }
+        }
+
         if (this.player.y > this.worldHeight) {
             this.gameState.loseLife();
             if (this.gameState.isGameOver) this.sound.stopBgm?.();
             this.sound.play(this.gameState.isGameOver ? 'gameOver' : 'damage');
             if (!this.gameState.isGameOver) {
                 this.gameState.resetTimer();
-                this.player.respawn(this.spawnPoint.x, this.spawnPoint.y);
+                this.player.respawn(this.activeSpawnPoint.x, this.activeSpawnPoint.y);;
                 this.particles.clear();
                 this.camera.follow(this.player);
             }
             return;
+        }
+
+        if (!this.checkpointReached && this.tileMap.isTouchingTile(this.player, TILE_IDS.CHECKPOINT)) {
+            this.checkpointReached = true;
+            this.activeSpawnPoint = { x: this.player.x, y: Math.max(0, this.player.y - 16) };
+            this.gameState.addScore(500);
+            this.particles.spawnFloatingText(
+                this.player.x + this.player.width / 2,
+                this.player.y - 10,
+                'CHECKPOINT!',
+                '#00E676'
+            );
+            this.sound.play('powerUp');
         }
 
         if (this.tileMap.isTouchingTile(this.player, TILE_IDS.FLAGPOLE)) {
@@ -237,6 +275,26 @@ export class World {
                     item.bounce();
                 }
             });
+
+            for (const platform of this.platforms) {
+                platform.update(dt);
+
+                const prevBottom = this.player.y + this.player.height - this.player.vy * dt;
+                const overlapsX =
+                    this.player.x + this.player.width > platform.x &&
+                    this.player.x < platform.x + platform.width;
+                const landingOnTop =
+                    this.player.vy >= 0 &&
+                    prevBottom <= platform.y + 8 &&
+                    this.player.y + this.player.height >= platform.y;
+
+                if (overlapsX && landingOnTop) {
+                    this.player.y = platform.y - this.player.height;
+                    this.player.vy = 0;
+                    this.player.isGrounded = true;
+                    this.player.x += platform.dx;
+                }
+            }
 
             if (this.physics.checkAABBOverlap(this.player, item)) {
                 item.collect();
@@ -262,6 +320,26 @@ export class World {
                     enemy.reverseDirection();
                 }
             });
+
+            for (const platform of this.platforms) {
+                platform.update(dt);
+
+                const prevBottom = this.player.y + this.player.height - this.player.vy * dt;
+                const overlapsX =
+                    this.player.x + this.player.width > platform.x &&
+                    this.player.x < platform.x + platform.width;
+                const landingOnTop =
+                    this.player.vy >= 0 &&
+                    prevBottom <= platform.y + 8 &&
+                    this.player.y + this.player.height >= platform.y;
+
+                if (overlapsX && landingOnTop) {
+                    this.player.y = platform.y - this.player.height;
+                    this.player.vy = 0;
+                    this.player.isGrounded = true;
+                    this.player.x += platform.dx;
+                }
+            }
 
             if (this.physics.checkAABBOverlap(this.player, enemy)) {
                 this._handlePlayerEnemyCollision(enemy, dt);
@@ -293,6 +371,26 @@ export class World {
                     fireball.destroy();
                 }
             });
+
+            for (const platform of this.platforms) {
+                platform.update(dt);
+
+                const prevBottom = this.player.y + this.player.height - this.player.vy * dt;
+                const overlapsX =
+                    this.player.x + this.player.width > platform.x &&
+                    this.player.x < platform.x + platform.width;
+                const landingOnTop =
+                    this.player.vy >= 0 &&
+                    prevBottom <= platform.y + 8 &&
+                    this.player.y + this.player.height >= platform.y;
+
+                if (overlapsX && landingOnTop) {
+                    this.player.y = platform.y - this.player.height;
+                    this.player.vy = 0;
+                    this.player.isGrounded = true;
+                    this.player.x += platform.dx;
+                }
+            }
 
             if (fireball.y > this.worldHeight) {
                 fireball.destroy();
@@ -411,7 +509,7 @@ export class World {
                 this.sound.play(this.gameState.isGameOver ? 'gameOver' : 'damage');
                 if (!this.gameState.isGameOver) {
                     this.gameState.resetTimer();
-                    this.player.respawn(this.spawnPoint.x, this.spawnPoint.y);
+                    this.player.respawn(this.activeSpawnPoint.x, this.activeSpawnPoint.y);;
                 }
             }
         }
@@ -427,6 +525,11 @@ export class World {
         ctx.translate(-Math.round(this.camera.x), -Math.round(this.camera.y));
 
         this.tileMap.render(ctx, this.spriteSheet);
+
+        for (const platform of this.platforms) {
+            platform.render(ctx);
+        }
+
         for (const item of this.items) {
             if (item.isAlive) item.render(ctx, this.spriteSheet);
         }

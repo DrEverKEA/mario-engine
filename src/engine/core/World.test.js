@@ -387,4 +387,59 @@ describe('World', () => {
         expect(world.backgroundColor).toBe('#000000');
         expect(world.background.layers).toHaveLength(0);
     });
+
+    it('carries the player horizontally when standing on a moving platform', () => {
+        const platformLevel = {
+            ...simpleLevel,
+            movingPlatforms: [
+                { x: 40, y: 100, width: 100, height: 20, axis: 'x', range: 120, speed: 100 },
+            ],
+        };
+        const world = new World({
+            levelData: platformLevel,
+            viewportWidth: 800,
+            viewportHeight: 600,
+            spawnPoint: { x: 60, y: 68 }, // Feet at y = 100
+            enemySpawns: [],
+        });
+
+        const startX = world.player.x;
+        world.update(mockInput, 0.1);
+
+        expect(world.player.isGrounded).toBe(true);
+        expect(world.player.x).toBeGreaterThan(startX);
+    });
+
+    it('activates a mid-level checkpoint and respawns the player there after falling', () => {
+        const checkpointLevel = {
+            tileSize: 40,
+            grid: [
+                [0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 9, 0, 0],
+                [0, 0, 0, 9, 0, 0],
+                [1, 1, 1, 1, 1, 1],
+            ],
+        };
+        const world = new World({
+            levelData: checkpointLevel,
+            viewportWidth: 800,
+            viewportHeight: 600,
+            spawnPoint: { x: 20, y: 80 },
+            enemySpawns: [],
+        });
+
+        // Move player onto the checkpoint at col 3 (x = 120)
+        world.player.x = 120;
+        world.player.y = 80;
+        world.update(mockInput, 0.016);
+
+        expect(world.checkpointReached).toBe(true);
+        expect(world.activeSpawnPoint.x).toBe(120);
+
+        // Fall into a pit and verify respawn is at the checkpoint, not x = 20
+        world.player.y = 300;
+        world.update(mockInput, 0.016);
+
+        expect(world.player.x).toBe(120);
+    });
 });
