@@ -332,4 +332,27 @@ describe('World', () => {
         world.update({ isActionActive: (a) => a === 'JUMP' }, 0.016);
         expect(world.gameState.isTitleScreen).toBe(false);
     });
+
+    it('grants Starman invincibility and defeats enemies on side contact without taking damage', () => {
+        const world = new World({
+            levelData: simpleLevel,
+            viewportWidth: 800,
+            viewportHeight: 600,
+            spawnPoint: { x: 20, y: 40 },
+            enemySpawns: [{ x: 100, y: 88 }],
+        });
+
+        world.player.grantStar(5);
+        expect(world.player.isStarPowered).toBe(true);
+
+        // Run directly into the Goomba from the side
+        world.player.x = 80;
+        world.player.y = 88;
+        world.player.vy = 0;
+        world.update(mockInput, 0.016);
+
+        expect(world.enemies[0].isAlive).toBe(false);
+        expect(world.gameState.lives).toBe(3);
+        expect(world.gameState.score).toBe(100);
+    });
 });

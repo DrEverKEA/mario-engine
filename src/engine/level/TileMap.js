@@ -10,6 +10,7 @@ export const TILE_IDS = {
     USED_BLOCK: 5,
     MUSHROOM_BLOCK: 6,
     FLAGPOLE: 7,
+    STAR_BLOCK: 8,
 };
 
 /**
@@ -24,6 +25,7 @@ const TILE_COLORS = {
     [TILE_IDS.USED_BLOCK]: '#7A5C38',
     [TILE_IDS.MUSHROOM_BLOCK]: '#F4B400',
     [TILE_IDS.FLAGPOLE]: '#E8F5E9',
+    [TILE_IDS.STAR_BLOCK]: '#F4B400',
 };
 
 const TILE_SPRITES = {
@@ -33,6 +35,7 @@ const TILE_SPRITES = {
     [TILE_IDS.MUSHROOM_BLOCK]: 'tile_question',
     [TILE_IDS.USED_BLOCK]: 'tile_used',
     [TILE_IDS.PIPE]: 'tile_pipe',
+    [TILE_IDS.STAR_BLOCK]: 'tile_question',
 };
 
 export class TileMap {
@@ -84,6 +87,11 @@ export class TileMap {
         if (tileId === TILE_IDS.MUSHROOM_BLOCK) {
             this.setTile(col, row, TILE_IDS.USED_BLOCK);
             return 'MUSHROOM';
+        }
+
+        if (tileId === TILE_IDS.STAR_BLOCK) {
+            this.setTile(col, row, TILE_IDS.USED_BLOCK);
+            return 'STAR';
         }
 
         if (tileId === TILE_IDS.BRICK) {

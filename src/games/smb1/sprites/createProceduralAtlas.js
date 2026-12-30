@@ -380,6 +380,24 @@ const SPRITE_GRIDS = {
         '..KKKKKKKKKKKK..',
         '................',
     ],
+    starman: [
+        '.......KK.......',
+        '......KYYK......',
+        '......KYYK......',
+        '.....KYYYYK.....',
+        '.KKKKKYYYYKKKKK.',
+        'KYYYYYYYYYYYYYYK',
+        '.KYYYYKYYKYYYYK.',
+        '..KYYYKYYKYYYK..',
+        '...KYYKYYKYYK...',
+        '...KYYYYYYYYK...',
+        '..KYYYYYYYYYYK..',
+        '..KYYYYKKYYYYK..',
+        '.KYYKK....KKYYK.',
+        '.KKK........KKK.',
+        '................',
+        '................',
+    ],
 };
 
 /**
